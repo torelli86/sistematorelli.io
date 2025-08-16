@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TORELLI - Configuración</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root{
+      --bg:#0f1724; --card:#101928; --border:#1f2a44; --text:#e6ebf5; --muted:#9aa3b2;
+      --primary:#5eead4; --accent:#7aa2ff; --danger:#ff6b6b; --hover:#162338;
+      --radius:14px; --shadow:0 10px 28px rgba(0,0,0,.35);
+      --ok:#5eead4; --warn:#ffd166;
+    }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{margin:0; display:flex; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,'Helvetica Neue',Arial}
+
+    /* Sidebar */
+    .sidebar{position:sticky; top:0; height:100vh; width:260px; background:linear-gradient(180deg,#0b1320 0%,#0d1728 100%); border-right:1px solid var(--border); padding:22px 16px; display:flex; flex-direction:column; gap:16px; box-shadow:var(--shadow)}
+    .brand{display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; background:rgba(255,255,255,.04)}
+    .brand i{font-size:20px; color:var(--primary)}
+    .brand h1{font-size:16px; margin:0}
+    .brand small{display:block; color:var(--muted)}
+    nav{display:flex; flex-direction:column; gap:6px; margin-top:6px}
+    .link{display:flex; align-items:center; gap:12px; padding:12px; border-radius:12px; color:var(--text); text-decoration:none; transition:.14s; border:1px solid transparent}
+    .link i{width:20px; text-align:center; color:var(--muted)}
+    .link:hover{background:var(--hover); transform:translateY(-1px); border-color:var(--border)}
+    .link.active{background:rgba(94,234,212,.1); color:var(--primary); border-color:rgba(94,234,212,.35)}
+    .spacer{flex:1}
+    .logout{display:flex; align-items:center; gap:12px; padding:12px; border-radius:12px; background:rgba(255,107,107,.1); color:#ffd3d3; border:1px solid rgba(255,107,107,.35); cursor:pointer; transition:.14s}
+    .logout i{color:var(--danger)}
+    @media (max-width:900px){ .sidebar{width:88px; padding:18px 10px} .brand h1,.brand small,.link span,.logout span{display:none} .link{justify-content:center} }
+
+    /* Content */
+    .content{flex:1; min-width:0; height:100vh; overflow:auto; padding:28px; background:
+      radial-gradient(1200px 600px at -10% -10%, rgba(94,234,212,.08), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(59,130,246,.08), transparent 60%),
+      var(--bg)}
+    .container{max-width:1000px; margin:0 auto; display:flex; flex-direction:column; gap:18px}
+    .page-title{font-size:22px; display:flex; align-items:center; gap:10px; margin:0}
+
+    /* Card */
+    .card{background:var(--card); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px; display:grid; gap:14px}
+    .row{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+    @media (max-width:760px){ .row{grid-template-columns:1fr} }
+    .field{display:flex; flex-direction:column; gap:6px}
+    .field label{font-size:13px; color:#c7cfdf}
+    .input, .select, .textarea{background:#0c1422; border:1px solid var(--border); border-radius:10px; color:var(--text); padding:10px; font-size:15px}
+    .textarea{min-height:80px}
+    .hint{color:var(--muted); font-size:12px}
+    .error{color:#ffb6b6; font-size:13px; min-height:1.2em}
+    .ok{color:var(--ok)}
+    .btn{padding:10px 12px; border-radius:10px; background:#0c182a; border:1px solid var(--border); color:var(--text); cursor:pointer}
+    .btn:hover{background:var(--hover)}
+    .btn.primary{border-color:rgba(94,234,212,.45); background:rgba(94,234,212,.08); color:var(--primary)}
+    .btn.ghost{background:transparent}
+    .btn.warn{border-color:rgba(255,209,102,.55); background:rgba(255,209,102,.12); color:var(--warn)}
+    .flex-end{display:flex; gap:10px; justify-content:flex-end}
+    .kv{display:grid; grid-template-columns:180px 1fr; gap:8px; align-items:center; font-size:14px}
+    .sep{height:1px; background:var(--border); margin:4px 0}
+
+    /* ==== Autenticación por PIN (overlay) ==== */
+    .auth-overlay{ position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.55); }
+    .auth-modal{ width:min(420px, 92vw); background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); overflow:hidden; }
+    .auth-header{display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--border)}
+    .auth-header i{color:var(--accent)}
+    .auth-body{padding:16px; display:grid; gap:10px}
+    .auth-actions{display:flex; gap:10px; justify-content:flex-end; padding:12px 16px; border-top:1px solid var(--border); background:#0d1726}
+    .auth-input{background:#0c1422; border:1px solid var(--border); border-radius:10px; color:var(--text); padding:12px; font-size:18px; text-align:center; letter-spacing:2px}
+    .auth-error{color:#ffb6b6; min-height:1.2em; font-size:13px}
+    .hidden{display:none !important}
+
+    /* Banner conexión */
+    .banner{background:rgba(255,209,102,.12); border:1px dashed rgba(255,209,102,.55); color:var(--warn); padding:10px 12px; border-radius:10px; font-size:13px}
+    .banner.ok{background:rgba(94,234,212,.1); border-color:rgba(94,234,212,.45); color:var(--primary)}
+  </style>
+</head>
+<body>
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <i class="fa-solid fa-truck-ramp-box"></i>
+      <div>
+        <h1>TORELLI • Admin</h1>
+        <small>Gestión de equipos</small>
+      </div>
+    </div>
+    <nav>
+      <a class="link" href="panel.html"><i class="fa-solid fa-list-check"></i><span>Listado</span></a>
+      <a class="link" href="agregar.html"><i class="fa-solid fa-square-plus"></i><span>Agregar equipo</span></a>
+      <a class="link" href="logs.html"><i class="fa-solid fa-clock-rotate-left"></i><span>Logs</span></a>
+      <a class="link" href="panel.html#contratos"><i class="fa-solid fa-file-contract"></i><span>Contratos</span></a>
+      <a class="link active" href="configuracion.html"><i class="fa-solid fa-gear"></i><span>Configuración</span></a>
+    </nav>
+    <div class="spacer"></div>
+    <button class="logout" id="btnLogout" type="button"><i class="fa-solid fa-right-from-bracket"></i><span>Cerrar sesión</span></button>
+  </aside>
+
+  <!-- CONTENT (oculto hasta validar PIN) -->
+  <main id="mainContent" class="content hidden">
+    <div class="container">
+      <div id="dbBanner" class="banner">Conecta Supabase para sincronizar con BD (usando localStorage por ahora).</div>
+      <h2 class="page-title" style="margin-top:4px"><i class="fa-solid fa-gear"></i> Configuración</h2>
+
+      <!-- NUEVO: CONEXIÓN A BD -->
+      <section class="card" id="card-db">
+        <div style="display:flex;align-items:center;gap:8px"><i class="fa-solid fa-database"></i><b>Conexión a Base de Datos (Supabase)</b></div>
+        <div class="row">
+          <div class="field">
+            <label>Supabase URL</label>
+            <input id="sbUrl" class="input" type="text" placeholder="https://xxxx.supabase.co">
+            <div class="hint">Proyecto → Settings → API → Project URL</div>
+          </div>
+          <div class="field">
+            <label>Anon Key</label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input id="sbAnon" class="input" type="password" placeholder="eyJhbGciOi..." style="flex:1">
+              <button id="toggleAnon" class="btn ghost" type="button" title="Mostrar/Ocultar"><i class="fa-regular fa-eye"></i></button>
+            </div>
+            <div class="hint">Settings → API → anon public</div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Email (Auth)</label>
+            <input id="sbEmail" class="input" type="email" placeholder="admin@torelli.app">
+            <div class="hint">Debe existir en Supabase Auth → Users</div>
+          </div>
+          <div class="field">
+            <label>Password (Auth)</label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input id="sbPass" class="input" type="password" placeholder="••••••••" style="flex:1">
+              <button id="togglePass" class="btn ghost" type="button" title="Mostrar/Ocultar"><i class="fa-regular fa-eye"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="flex-end">
+          <button id="sbSignOut" class="btn" type="button"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión Supabase</button>
+          <button id="sbSaveTest" class="btn primary" type="button"><i class="fa-solid fa-plug-circle-check"></i> Probar & Guardar</button>
+        </div>
+        <div id="sbMsg" class="error"></div>
+      </section>
+
+      <!-- PIN -->
+      <section class="card" id="card-pin">
+        <div style="display:flex;align-items:center;gap:8px"><i class="fa-solid fa-key"></i><b>PIN para eliminar equipos</b></div>
+        <div class="hint">Usado para autorizar eliminaciones. 4–8 dígitos.</div>
+        <div class="row">
+          <div class="field">
+            <label>PIN actual</label>
+            <input id="pinActual" class="input" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="current-password"/>
+            <div class="hint">Si nunca lo cambiaste, es <b>1234</b>.</div>
+          </div>
+          <div class="field">
+            <label>PIN nuevo</label>
+            <input id="pinNuevo" class="input" type="password" inputmode="numeric" maxlength="8" placeholder="4–8 dígitos" autocomplete="new-password"/>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Confirmar PIN nuevo</label>
+            <input id="pinConfirm" class="input" type="password" inputmode="numeric" maxlength="8" placeholder="Repite el PIN" autocomplete="new-password"/>
+            <div id="pinMsg" class="error"></div>
+          </div>
+          <div class="field">
+            <label>Estado</label>
+            <div class="kv"><div>Última actualización</div><div id="pinUpdated" class="hint">—</div></div>
+          </div>
+        </div>
+        <div class="flex-end">
+          <button id="pinToggle" class="btn ghost" type="button"><i class="fa-regular fa-eye"></i> Mostrar</button>
+          <button id="pinSave" class="btn primary" type="button"><i class="fa-solid fa-floppy-disk"></i> Guardar PIN</button>
+        </div>
+        <div class="sep"></div>
+        <div class="row">
+          <div class="field">
+            <label>Intentos máximos (bloqueo)</label>
+            <input id="pinMaxAttempts" class="input" type="number" min="1" max="10" placeholder="p. ej. 5"/>
+            <div class="hint">Tras superar el límite, se bloquea por el tiempo indicado.</div>
+          </div>
+          <div class="field">
+            <label>Minutos de bloqueo</label>
+            <input id="pinLockMinutes" class="input" type="number" min="1" max="120" placeholder="p. ej. 15"/>
+          </div>
+        </div>
+        <div class="flex-end">
+          <button id="pinPolicySave" class="btn" type="button"><i class="fa-solid fa-shield"></i> Guardar política de PIN</button>
+        </div>
+      </section>
+
+      <!-- ALERTAS -->
+      <section class="card">
+        <div style="display:flex;align-items:center;gap:8px"><i class="fa-solid fa-bell"></i><b>Alertas</b></div>
+        <div class="row">
+          <div class="field">
+            <label>Días de anticipo para alertar regreso</label>
+            <input id="alertLeadDays" class="input" type="number" min="1" max="30" placeholder="3"/>
+            <div class="hint">Se usa para “Regresan esta semana” y cintas de aviso en tarjetas.</div>
+          </div>
+          <div class="field">
+            <label>Cierre de sesión por inactividad (min)</label>
+            <input id="autoLogoutMin" class="input" type="number" min="5" max="240" placeholder="60"/>
+            <div class="hint">Define en cuánto tiempo cerrar sesión automáticamente.</div>
+          </div>
+        </div>
+        <div class="flex-end">
+          <button id="alertsSave" class="btn primary" type="button"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+        </div>
+      </section>
+
+      <!-- RESPALDO / RESTAURACIÓN -->
+      <section class="card">
+        <div style="display:flex;align-items:center;gap:8px"><i class="fa-solid fa-database"></i><b>Respaldo y restauración</b></div>
+        <div class="row">
+          <div class="field">
+            <label>Exportar datos</label>
+            <button id="backupBtn" class="btn primary" type="button"><i class="fa-solid fa-file-export"></i> Descargar respaldo (.json)</button>
+            <div class="hint">Incluye equipos, logs y configuración.</div>
+          </div>
+          <div class="field">
+            <label>Restaurar datos</label>
+            <input id="restoreFile" class="input" type="file" accept="application/json"/>
+            <div class="flex-end" style="margin-top:8px"><button id="restoreBtn" class="btn warn" type="button"><i class="fa-solid fa-file-import"></i> Importar respaldo</button></div>
+            <div class="hint">Sobrescribe la información actual.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LOGS -->
+      <section class="card">
+        <div style="display:flex;align-items:center;gap:8px"><i class="fa-solid fa-clipboard-list"></i><b>Logs</b></div>
+        <div class="row">
+          <div class="field">
+            <label>Exportar logs a CSV</label>
+            <button id="logsCsvBtn" class="btn" type="button"><i class="fa-solid fa-file-csv"></i> Descargar CSV</button>
+            <div class="hint">Útil para auditoría o compartir.</div>
+          </div>
+          <div class="field">
+            <label>Retención de logs (días)</label>
+            <input id="logsRetention" class="input" type="number" min="1" max="365" placeholder="90"/>
+            <div class="hint">0 = no limpiar automáticamente.</div>
+          </div>
+        </div>
+        <div class="flex-end">
+          <button id="logsSave" class="btn" type="button"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- OVERLAY AUTENTICACIÓN -->
+  <div id="authOverlay" class="auth-overlay">
+    <div class="auth-modal" role="dialog" aria-modal="true">
+      <div class="auth-header">
+        <i class="fa-solid fa-lock"></i>
+        <div>
+          <div style="font-weight:700">Área restringida</div>
+          <div class="hint">Ingresa el PIN de administrador para abrir Configuración.</div>
+        </div>
+      </div>
+      <div class="auth-body">
+        <input id="authPin" class="auth-input" type="password" inputmode="numeric" maxlength="8" placeholder="••••"/>
+        <div id="authMsg" class="auth-error"></div>
+        <div class="hint" id="authHint"></div>
+      </div>
+      <div class="auth-actions">
+        <a href="panel.html" class="btn ghost"><i class="fa-solid fa-arrow-left"></i> Volver</a>
+        <button id="authShow" class="btn ghost" type="button"><i class="fa-regular fa-eye"></i> Mostrar</button>
+        <button id="authSubmit" class="btn primary" type="button"><i class="fa-solid fa-unlock"></i> Entrar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ============================
+       1) SUPABASE: CONFIG & CLIENT
+       ============================ */
+    // (Opcional) poner aquí directamente:
+    const SUPABASE_URL_CONST  = "";
+    const SUPABASE_ANON_CONST = "";
+
+    // LocalStorage keys para conexión
+    const LS_SB_URL   = 'TORELLI_SUPABASE_URL';
+    const LS_SB_ANON  = 'TORELLI_SUPABASE_ANON';
+    const LS_SB_EMAIL = 'TORELLI_SUPABASE_EMAIL';
+    const LS_SB_PASS  = 'TORELLI_SUPABASE_PASS';
+
+    const getSupabaseKeys = () => ({
+      url:  SUPABASE_URL_CONST  || localStorage.getItem(LS_SB_URL)  || "",
+      anon: SUPABASE_ANON_CONST || localStorage.getItem(LS_SB_ANON) || ""
+    });
+
+    let supabase = null;
+    function supaReady(){
+      const { url, anon } = getSupabaseKeys();
+      if(url && anon && window.supabase){
+        supabase = window.supabase.createClient(url, anon, {
+          auth: { persistSession: true } // conserva sesión para no re-loggear cada vez
+        });
+        return true;
+      }
+      return false;
+    }
+
+    async function ensureAuthSession(){
+      if(!supabase) return false;
+      const { data: { session } } = await supabase.auth.getSession();
+      if(session) return true;
+
+      const email = (document.getElementById('sbEmail')?.value || localStorage.getItem(LS_SB_EMAIL) || '').trim();
+      const password = (document.getElementById('sbPass')?.value  || localStorage.getItem(LS_SB_PASS)  || '').trim();
+      if(!email || !password) return false;
+
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if(error){ console.warn('auth error', error); return false; }
+      return true;
+    }
+
+    async function supaSignOut(){
+      if(!supabase) return;
+      try{ await supabase.auth.signOut(); }catch(_){}
+    }
+
+    /* ============================
+       2) KEYS & CONSTANTES LOCALES
+       ============================ */
+    const LS_KEY = 'equipos';
+    const LOGS_KEY = 'equipos_logs';
+    const SETTINGS_KEY = 'torelli_settings';
+    const SESSION_KEY = 'torelli_auth';
+    const SETTINGS_ID = 'default';
+
+    let settingsCache = null;
+
+    /* ============================
+       3) HELPERS GENERALES
+       ============================ */
+    const getSettingsLS = () => JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    const setSettingsLS = (obj) => localStorage.setItem(SETTINGS_KEY, JSON.stringify(obj));
+    const getLogsLS = () => JSON.parse(localStorage.getItem(LOGS_KEY) || '[]');
+    const setLogsLS = (arr) => localStorage.setItem(LOGS_KEY, JSON.stringify(arr || []));
+
+    const fmtWhen = (ts)=>{
+      if(!ts) return 'Nunca';
+      const d=new Date(ts); const p=n=>String(n).padStart(2,'0');
+      return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    };
+    function toastOK(el, msg='Guardado'){
+      el.disabled = true;
+      const prev = el.innerHTML;
+      el.innerHTML = '<i class="fa-solid fa-check"></i> ' + msg;
+      setTimeout(()=>{ el.disabled=false; el.innerHTML=prev; }, 1200);
+    }
+    function validateDigits(s){ return /^\d{4,8}$/.test(s); }
+
+    /* ============================
+       4) BD: SETTINGS
+       ============================ */
+    async function dbEnsureSettingsRow(){
+      if(!supabase) return;
+      const { data, error } = await supabase
+        .from('torelli_settings')
+        .select('id')
+        .eq('id', SETTINGS_ID)
+        .maybeSingle();
+      if(error){ console.warn('select settings error', error); return; }
+      if(!data){
+        const defaults = {
+          id: SETTINGS_ID,
+          delete_pin: '1234',
+          delete_pin_updated_at: Date.now(),
+          pin_max_attempts: 5,
+          pin_lock_minutes: 15,
+          pin_failed_count: 0,
+          pin_locked_until: 0,
+          alert_lead_days: 3,
+          auto_logout_min: 60,
+          logs_retention_days: 90
+        };
+        const ins = await supabase.from('torelli_settings').upsert(defaults).select();
+        if(ins.error){ console.warn('upsert default settings error', ins.error); }
+        else { settingsCache = ins.data[0]; setSettingsLS(settingsCache); }
+      }
+    }
+
+    async function dbFetchSettings(){
+      if(!supabase){
+        settingsCache = getSettingsLS();
+        return settingsCache;
+      }
+      const { data, error } = await supabase
+        .from('torelli_settings')
+        .select('*')
+        .eq('id', SETTINGS_ID)
+        .maybeSingle();
+      if(error){ console.warn('fetch settings error', error); settingsCache = getSettingsLS(); }
+      else if(!data){ await dbEnsureSettingsRow(); return dbFetchSettings(); }
+      else { settingsCache = data; setSettingsLS(settingsCache); }
+      return settingsCache;
+    }
+
+    async function dbSaveSettings(partial){
+      const merged = { ...(settingsCache || {}), ...(partial || {}), id: SETTINGS_ID, updated_at: new Date().toISOString() };
+      settingsCache = merged;
+      setSettingsLS(merged);
+
+      if(!supabase) return { ok:true, local:true };
+
+      const { data, error } = await supabase.from('torelli_settings').upsert(merged).select();
+      if(error){ console.warn('upsert settings error', error); return { ok:false, error }; }
+      if(data && data[0]) { settingsCache = data[0]; setSettingsLS(settingsCache); }
+      return { ok:true };
+    }
+
+    /* ============================
+       5) BD: LOGS (lectura/CSV)
+       ============================ */
+    async function dbFetchAllLogs(){
+      if(!supabase) return getLogsLS();
+      const { data, error } = await supabase
+        .from('equipos_logs')
+        .select('*')
+        .order('ts', { ascending: true });
+      if(error){ console.warn('fetch logs error', error); return getLogsLS(); }
+      return data || [];
+    }
+
+    async function dbInsertLogs(logsArr){
+      if(!supabase){ setLogsLS(logsArr); return { ok:true, local:true }; }
+      if(!Array.isArray(logsArr) || !logsArr.length) return { ok:true };
+      const payload = logsArr.map(l => ({
+        ts: l.ts || Date.now(),
+        type: l.type || 'INFO',
+        equipoId: l.equipoId || null,
+        by: l.by || null,
+        data: l.data || {}
+      }));
+      const { error } = await supabase.from('equipos_logs').insert(payload);
+      if(error){ console.warn('insert logs error', error); return { ok:false, error }; }
+      return { ok:true };
+    }
+
+    /* ============================
+       6) AUTENTICACIÓN POR PIN
+       ============================ */
+    const mainContent = document.getElementById('mainContent');
+    const authOverlay = document.getElementById('authOverlay');
+    const authPin = document.getElementById('authPin');
+    const authMsg = document.getElementById('authMsg');
+    const authShow = document.getElementById('authShow');
+    const authSubmit = document.getElementById('authSubmit');
+    const authHint = document.getElementById('authHint');
+    const dbBanner = document.getElementById('dbBanner');
+
+    function getPinPolicyLocal(){
+      const cfg = settingsCache || getSettingsLS();
+      return {
+        max: cfg.pin_max_attempts ?? 5,
+        lockMin: cfg.pin_lock_minutes ?? 15,
+        failed: cfg.pin_failed_count ?? 0,
+        lockedUntil: cfg.pin_locked_until ?? 0
+      };
+    }
+    async function setPinPolicyLocal(upd){
+      const pol = getPinPolicyLocal();
+      const next = {
+        pin_max_attempts: upd.max ?? pol.max,
+        pin_lock_minutes: upd.lockMin ?? pol.lockMin,
+        pin_failed_count: upd.failed ?? pol.failed,
+        pin_locked_until: upd.lockedUntil ?? pol.lockedUntil
+      };
+      await dbSaveSettings(next);
+    }
+
+    function getDeletePinLocal(){
+      const cfg = settingsCache || getSettingsLS();
+      return (cfg.delete_pin || '1234');
+    }
+
+    function checkLock(){
+      const pol = getPinPolicyLocal();
+      if (pol.lockedUntil && Date.now() < pol.lockedUntil){
+        const ms = pol.lockedUntil - Date.now();
+        const m = Math.ceil(ms/60000);
+        authMsg.textContent = `Bloqueado por demasiados intentos. Intenta de nuevo en ${m} min.`;
+        authPin.disabled = true; authSubmit.disabled = true;
+        authHint.textContent = '';
+        return true;
+      }
+      authPin.disabled = false; authSubmit.disabled = false;
+      return false;
+    }
+
+    function openConfigIfAuth(){
+      if (checkLock()) return;
+      authMsg.textContent = '';
+      authPin.value = '';
+      setTimeout(()=>authPin.focus(),0);
+    }
+
+    document.getElementById('authShow').addEventListener('click', ()=>{
+      const isPwd = authPin.type === 'password';
+      authPin.type = isPwd ? 'text' : 'password';
+      document.getElementById('authShow').innerHTML = isPwd ? '<i class="fa-regular fa-eye-slash"></i> Ocultar' : '<i class="fa-regular fa-eye"></i> Mostrar';
+    });
+
+    async function tryAuth(){
+      if (checkLock()) return;
+      const pin = authPin.value.trim();
+      const stored = getDeletePinLocal();
+      const pol = getPinPolicyLocal();
+
+      if(pin === stored && validateDigits(stored)){
+        await setPinPolicyLocal({ failed:0, lockedUntil:0 });
+        authOverlay.classList.add('hidden');
+        mainContent.classList.remove('hidden');
+        await loadInitial();
+        setTimeout(()=>document.querySelector('.page-title')?.scrollIntoView({behavior:'smooth'}), 50);
+        return;
+      }
+      const failed = (pol.failed||0) + 1;
+      const rest = (pol.max - failed);
+      if (rest <= 0){
+        const lockedUntil = Date.now() + (pol.lockMin * 60000);
+        await setPinPolicyLocal({ failed, lockedUntil });
+        authMsg.textContent = `Demasiados intentos. Bloqueado ${pol.lockMin} min.`;
+        authPin.disabled = true; authSubmit.disabled = true;
+        authHint.textContent = '';
+      }else{
+        await setPinPolicyLocal({ failed });
+        authMsg.textContent = `PIN incorrecto. Intentos restantes: ${rest}`;
+        authPin.select();
+      }
+    }
+
+    document.getElementById('authSubmit').addEventListener('click', tryAuth);
+    authPin.addEventListener('keydown', (e)=>{
+      if(e.key==='Enter') tryAuth();
+      if(e.key==='Escape') location.href='panel.html';
+    });
+
+    /* ============================
+       7) DOM REFS Y CARGA INICIAL
+       ============================ */
+    const pinActual = document.getElementById('pinActual');
+    const pinNuevo = document.getElementById('pinNuevo');
+    const pinConfirm = document.getElementById('pinConfirm');
+    const pinMsg = document.getElementById('pinMsg');
+    const pinUpdated = document.getElementById('pinUpdated');
+    const pinToggle = document.getElementById('pinToggle');
+    const pinSave = document.getElementById('pinSave');
+
+    const pinMaxAttempts = document.getElementById('pinMaxAttempts');
+    const pinLockMinutes = document.getElementById('pinLockMinutes');
+    const pinPolicySave = document.getElementById('pinPolicySave');
+
+    const alertLeadDays = document.getElementById('alertLeadDays');
+    const autoLogoutMin = document.getElementById('autoLogoutMin');
+    const alertsSave = document.getElementById('alertsSave');
+
+    const backupBtn = document.getElementById('backupBtn');
+    const restoreFile = document.getElementById('restoreFile');
+    const restoreBtn = document.getElementById('restoreBtn');
+
+    const logsCsvBtn = document.getElementById('logsCsvBtn');
+    const logsRetention = document.getElementById('logsRetention');
+    const logsSave = document.getElementById('logsSave');
+
+    // NUEVO: refs de conexión
+    const sbUrl = document.getElementById('sbUrl');
+    const sbAnon = document.getElementById('sbAnon');
+    const sbEmail = document.getElementById('sbEmail');
+    const sbPass = document.getElementById('sbPass');
+    const sbSaveTest = document.getElementById('sbSaveTest');
+    const sbSignOut = document.getElementById('sbSignOut');
+    const sbMsg = document.getElementById('sbMsg');
+
+    // toggles mostrar/ocultar
+    document.getElementById('toggleAnon').addEventListener('click', ()=>{
+      sbAnon.type = sbAnon.type === 'password' ? 'text' : 'password';
+      document.getElementById('toggleAnon').innerHTML = sbAnon.type==='password' ? '<i class="fa-regular fa-eye"></i>' : '<i class="fa-regular fa-eye-slash"></i>';
+    });
+    document.getElementById('togglePass').addEventListener('click', ()=>{
+      sbPass.type = sbPass.type === 'password' ? 'text' : 'password';
+      document.getElementById('togglePass').innerHTML = sbPass.type==='password' ? '<i class="fa-regular fa-eye"></i>' : '<i class="fa-regular fa-eye-slash"></i>';
+    });
+
+    function loadConnFromLS(){
+      sbUrl.value  = localStorage.getItem(LS_SB_URL)   || '';
+      sbAnon.value = localStorage.getItem(LS_SB_ANON)  || '';
+      sbEmail.value= localStorage.getItem(LS_SB_EMAIL) || '';
+      sbPass.value = localStorage.getItem(LS_SB_PASS)  || '';
+    }
+    function saveConnToLS(){
+      localStorage.setItem(LS_SB_URL, sbUrl.value.trim());
+      localStorage.setItem(LS_SB_ANON, sbAnon.value.trim());
+      localStorage.setItem(LS_SB_EMAIL, sbEmail.value.trim());
+      localStorage.setItem(LS_SB_PASS, sbPass.value.trim());
+    }
+
+    sbSaveTest.addEventListener('click', async ()=>{
+      sbMsg.textContent = '';
+      saveConnToLS();
+      // reconstruye cliente y prueba login
+      supaReady();
+      const ok = await ensureAuthSession();
+      if(ok){
+        dbBanner.className = 'banner ok';
+        dbBanner.innerHTML = '<i class="fa-solid fa-database"></i> Conectado y autenticado con Supabase. Cambios se guardan en BD.';
+        toastOK(sbSaveTest, 'Conexión OK');
+        // refrescar cache por si policies ahora permiten leer
+        await dbEnsureSettingsRow();
+        await dbFetchSettings();
+        await renderSettingsToUI();
+      }else{
+        dbBanner.className = 'banner';
+        dbBanner.textContent = 'No hay sesión/credenciales válidas. Operando en localStorage.';
+        sbMsg.textContent = 'No se pudo iniciar sesión. Verifica URL/Anon/usuario/contraseña y que RLS/Policies permitan acceso.';
+      }
+    });
+
+    sbSignOut.addEventListener('click', async ()=>{
+      await supaSignOut();
+      dbBanner.className = 'banner';
+      dbBanner.textContent = 'Sesión cerrada. Operando en localStorage.';
+      toastOK(sbSignOut, 'Sesión cerrada');
+    });
+
+    async function renderSettingsToUI(){
+      pinUpdated.textContent   = fmtWhen((settingsCache||{}).delete_pin_updated_at);
+      pinMaxAttempts.value     = (settingsCache||{}).pin_max_attempts ?? 5;
+      pinLockMinutes.value     = (settingsCache||{}).pin_lock_minutes ?? 15;
+      alertLeadDays.value      = (settingsCache||{}).alert_lead_days ?? 3;
+      autoLogoutMin.value      = (settingsCache||{}).auto_logout_min ?? 60;
+      logsRetention.value      = (settingsCache||{}).logs_retention_days ?? 90;
+    }
+
+    async function loadInitial(){
+      const hasDB = supaReady();
+      loadConnFromLS();
+      let authed = false;
+
+      if(hasDB){
+        authed = await ensureAuthSession();
+        if(authed){
+          dbBanner.className = 'banner ok';
+          dbBanner.innerHTML = '<i class="fa-solid fa-database"></i> Conectado y autenticado con Supabase. Cambios se guardan en BD.';
+          await dbEnsureSettingsRow();
+          await dbFetchSettings();
+        }else{
+          dbBanner.className = 'banner';
+          dbBanner.textContent = 'Sin sesión de Supabase. Usando localStorage (rellena la tarjeta de conexión y pulsa Probar & Guardar).';
+          settingsCache = getSettingsLS();
+        }
+      }else{
+        dbBanner.className = 'banner';
+        dbBanner.textContent = 'Conecta Supabase para sincronizar con BD (usando localStorage por ahora).';
+        settingsCache = getSettingsLS();
+      }
+      await renderSettingsToUI();
+    }
+
+    // Mostrar overlay al cargar y preparar BD
+    (async () => {
+      supaReady();
+      // si hay BD intenta sesión; si no, trabaja local y bootstrap del PIN 1234 si no existe
+      const hasSession = await ensureAuthSession().catch(()=>false);
+      if(supabase && hasSession){
+        await dbEnsureSettingsRow();
+        await dbFetchSettings();
+      }else{
+        settingsCache = getSettingsLS();
+        if(!settingsCache.delete_pin){ await dbSaveSettings({ delete_pin:'1234', delete_pin_updated_at: Date.now() }); }
+      }
+      openConfigIfAuth();
+    })();
+
+    /* ============================
+       8) HANDLERS DE GUARDADO
+       ============================ */
+    pinToggle.addEventListener('click', ()=>{
+      const isPwd = pinActual.type === 'password';
+      [pinActual, pinNuevo, pinConfirm].forEach(inp => inp.type = isPwd ? 'text' : 'password');
+      pinToggle.innerHTML = isPwd ? '<i class="fa-regular fa-eye-slash"></i> Ocultar' : '<i class="fa-regular fa-eye"></i> Mostrar';
+    });
+
+    pinSave.addEventListener('click', async ()=>{
+      pinMsg.textContent=''; pinMsg.style.color='';
+      const current = pinActual.value.trim();
+      const next = pinNuevo.value.trim();
+      const conf = pinConfirm.value.trim();
+      const stored = getDeletePinLocal();
+
+      if(!current){ pinMsg.textContent='Ingresa el PIN actual.'; return; }
+      if(current !== stored){ pinMsg.textContent='El PIN actual no coincide.'; return; }
+      if(!validateDigits(next)){ pinMsg.textContent='El PIN nuevo debe tener 4–8 dígitos numéricos.'; return; }
+      if(next === stored){ pinMsg.textContent='El PIN nuevo no puede ser igual al actual.'; return; }
+      if(conf !== next){ pinMsg.textContent='La confirmación no coincide.'; return; }
+
+      const res = await dbSaveSettings({ delete_pin: next, delete_pin_updated_at: Date.now() });
+      pinActual.value=''; pinNuevo.value=''; pinConfirm.value='';
+      pinUpdated.textContent = fmtWhen((settingsCache||{}).delete_pin_updated_at);
+      if(res.ok){ pinMsg.textContent='¡PIN actualizado!'; pinMsg.style.color='var(--ok)'; toastOK(pinSave); setTimeout(()=>{ pinMsg.textContent=''; pinMsg.style.color=''; }, 1500); }
+      else { pinMsg.textContent='No se pudo guardar en BD. Revisa conexión/sesión.'; }
+    });
+
+    pinPolicySave.addEventListener('click', async ()=>{
+      const maxA = Math.max(1, Number(pinMaxAttempts.value||5));
+      const lockM = Math.max(1, Number(pinLockMinutes.value||15));
+      const res = await dbSaveSettings({ pin_max_attempts: maxA, pin_lock_minutes: lockM });
+      if(res.ok) toastOK(pinPolicySave);
+      else alert('No se pudo guardar la política en BD (verifica sesión/RLS).');
+    });
+
+    alertsSave.addEventListener('click', async ()=>{
+      const lead = Math.min(30, Math.max(1, Number(alertLeadDays.value||3)));
+      const logout = Math.min(240, Math.max(5, Number(autoLogoutMin.value||60)));
+      const res = await dbSaveSettings({ alert_lead_days: lead, auto_logout_min: logout });
+      if(res.ok) toastOK(alertsSave);
+      else alert('No se pudieron guardar las alertas en BD.');
+    });
+
+    logsSave.addEventListener('click', async ()=>{
+      const keep = Math.max(0, Number(logsRetention.value||90));
+      const res = await dbSaveSettings({ logs_retention_days: keep });
+      if(res.ok) toastOK(logsSave);
+      else alert('No se pudo guardar retención en BD.');
+    });
+
+    /* ============================
+       9) BACKUP / RESTORE
+       ============================ */
+    function download(filename, text){
+      const blob = new Blob([text], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+      URL.revokeObjectURL(url); a.remove();
+    }
+
+    backupBtn.addEventListener('click', async ()=>{
+      const settingObj = (await dbFetchSettings()) || getSettingsLS();
+      const logs = await dbFetchAllLogs();
+      const data = {
+        meta: { app:'TORELLI', exported_at: new Date().toISOString() },
+        torelli_settings: settingObj,
+        equipos: JSON.parse(localStorage.getItem(LS_KEY) || '[]'),
+        equipos_logs: logs
+      };
+      const ts = new Date().toISOString().replace(/[:.]/g,'-');
+      download(`torelli-backup-${ts}.json`, JSON.stringify(data, null, 2));
+      toastOK(backupBtn, 'Respaldo listo');
+    });
+
+    restoreBtn.addEventListener('click', async ()=>{
+      const f = restoreFile.files?.[0];
+      if(!f){ alert('Selecciona un archivo .json primero'); return; }
+      const reader = new FileReader();
+      reader.onload = async ()=>{
+        try{
+          const obj = JSON.parse(reader.result);
+          if(!obj) throw new Error('JSON inválido');
+          if(!confirm('Esto sobrescribirá equipos, logs y configuración. ¿Continuar?')) return;
+
+          if(obj.torelli_settings){ await dbSaveSettings({ ...obj.torelli_settings, id: SETTINGS_ID }); }
+          if(obj.equipos){ localStorage.setItem(LS_KEY, JSON.stringify(obj.equipos)); }
+          if(obj.equipos_logs){
+            if(supabase){ await dbInsertLogs(obj.equipos_logs); }
+            else{ setLogsLS(obj.equipos_logs); }
+          }
+          alert('Datos restaurados. Vuelve al panel para ver los cambios.');
+        }catch(e){ alert('No se pudo importar: '+e.message); }
+      };
+      reader.readAsText(f);
+    });
+
+    /* ============================
+       10) LOGS CSV
+       ============================ */
+    function toCsvRow(fields){ return fields.map(v=>{
+      if(v==null) return '';
+      const s = String(v).replace(/"/g,'""');
+      return /[",\n]/.test(s) ? `"${s}"` : s;
+    }).join(','); }
+
+    logsCsvBtn.addEventListener('click', async ()=>{
+      const logs = await dbFetchAllLogs();
+      const header = ['ts_iso','tipo','equipoId','usuario','data_json'];
+      const rows = (logs||[]).map(l => [
+        new Date(l.ts).toISOString(),
+        l.type,
+        l.equipoId||'',
+        l.by||'',
+        JSON.stringify(l.data||{})
+      ]);
+      const csv = [toCsvRow(header)].concat(rows.map(toCsvRow)).join('\n');
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.href=url; a.download='torelli-logs.csv'; document.body.appendChild(a); a.click();
+      URL.revokeObjectURL(url); a.remove();
+    });
+
+    /* ============================
+       11) LOGOUT APP
+       ============================ */
+    document.getElementById('btnLogout').addEventListener('click', ()=>{
+      try{ localStorage.removeItem(SESSION_KEY); }catch(e){}
+      location.href='index.html';
+    });
+  </script>
+</body>
+</html>

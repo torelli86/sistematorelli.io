@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TORELLI - PANEL ADMIN</title>
+  <style>
+    :root{
+      --ink:#e9eefc; --muted:#9aa4bb; --danger:#e74c3c;
+      --card-bg:rgba(18,24,40,.55); --stroke:rgba(255,255,255,.08);
+      --ring:#6ea8fe;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%}
+    body{
+      height:100vh; overflow:hidden; display:flex; justify-content:center; align-items:center; position:relative;
+      font-family: system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,"Helvetica Neue",Arial;
+      color:var(--ink); background:#0a0f1c;
+      background-image:
+        radial-gradient(1200px 800px at 50% -10%, rgba(110,168,254,.07), transparent 60%),
+        radial-gradient(900px 600px at 120% 10%, rgba(110,168,254,.05), transparent 60%),
+        radial-gradient(1000px 700px at -20% 120%, rgba(110,168,254,.04), transparent 60%),
+        linear-gradient(180deg,#070b14,#0a0f1c);
+      background-blend-mode: screen,screen,screen,normal;
+    }
+
+    /* Canvas partículas monocromáticas muy suaves */
+    #fx{position:absolute; inset:0; width:100%; height:100%; display:block; z-index:-1}
+
+    /* Tarjeta */
+    .login{
+      width:min(400px, 94vw);
+      position:relative;
+      border-radius:14px;
+      backdrop-filter: blur(10px) saturate(115%);
+      background: var(--card-bg);
+      padding:28px 24px 22px;
+      box-shadow:
+        0 18px 60px rgba(0,0,0,.5),
+        0 0 0 1px var(--stroke) inset;
+      animation: pop .5s ease;
+    }
+    @keyframes pop{from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:translateY(0)}}
+
+    .brand{display:flex; align-items:center; gap:12px; margin-bottom:16px}
+    .logo{
+      width:40px; height:40px; border-radius:50%;
+      background: linear-gradient(180deg,#1b253b,#121a2c);
+      box-shadow: 0 2px 0 rgba(255,255,255,.06) inset, 0 8px 24px rgba(0,0,0,.35);
+      display:grid; place-items:center; color:#a8b4cf;
+      font: 700 14px/1 system-ui;
+    }
+    h1{font-size:18px; line-height:1.2; letter-spacing:.2px}
+    .subtitle{color:var(--muted); font-size:13px; margin-top:2px}
+
+    form{margin-top:10px; display:grid; gap:12px}
+    .field{display:grid; gap:6px}
+    label{font-size:12px; color:#c5cde0}
+    .control{
+      display:flex; align-items:center; gap:10px;
+      border:1px solid rgba(200,210,230,.18); border-radius:12px; padding:11px 13px; background:rgba(10,14,24,.6);
+      transition:border-color .2s, box-shadow .2s, background .2s;
+    }
+    .control:focus-within{
+      border-color: rgba(110,168,254,.7);
+      box-shadow: 0 0 0 4px rgba(110,168,254,.15);
+      background:rgba(12,18,30,.75);
+    }
+    .icon{width:18px;height:18px;opacity:.85}
+    .control input{
+      flex:1; border:none; outline:none; font-size:15px; color:#f0f4ff; background:transparent
+    }
+    .eye{
+      border:none; background:rgba(255,255,255,.05); color:#dbe6ff; padding:6px 10px; border-radius:10px; cursor:pointer; font-size:12px;
+      transition: background .2s, transform .08s;
+    }
+    .eye:active{transform:translateY(1px)}
+    .remember{display:flex; align-items:center; gap:8px; font-size:13px; color:#cfd7f2}
+    .remember input{accent-color:#6ea8fe}
+
+    .actions{display:grid; gap:10px; margin-top:6px}
+    .btn{
+      appearance:none; border:none; cursor:pointer;
+      padding:12px 14px; border-radius:12px; font-weight:700; letter-spacing:.2px; font-size:15px;
+      color:#0a0f1c; background:linear-gradient(180deg,#a7c4ff,#6ea8fe);
+      box-shadow: 0 10px 26px rgba(110,168,254,.35);
+      transition: transform .08s ease, box-shadow .2s ease, filter .2s;
+    }
+    .btn:hover{box-shadow: 0 14px 36px rgba(110,168,254,.38); filter:saturate(108%)}
+    .btn:active{transform:translateY(1px)}
+    .spinner{
+      width:16px; height:16px; border-radius:50%;
+      border:2px solid rgba(10,16,34,.2); border-top-color:#0a0f1c; margin-left:8px; display:none;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    .error{
+      display:flex; align-items:center; gap:10px; font-size:13px; color:#fff; background:var(--danger);
+      padding:12px 14px; border-radius:12px; box-shadow:0 10px 26px rgba(231,76,60,.35);
+      margin-top:6px; transform:translateY(4px) scale(.98); opacity:0; transition:all .35s ease;
+    }
+    .error.show{opacity:1; transform:translateY(0) scale(1)}
+    .caps{font-size:12px; color:#ffb4b4; min-height:1.2em; margin-top:-4px}
+
+    /* Nota inferior */
+    .note{
+      margin-top:12px; font-size:12.5px; color:var(--muted);
+      line-height:1.5;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <section class="login" aria-label="Acceso a panel administrativo" id="card">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">TL</div>
+      <div>
+        <h1>TORELLI • PANEL ADMIN</h1>
+        <div class="subtitle">Acceso restringido para personal autorizado</div>
+      </div>
+    </div>
+
+    <form id="loginForm" autocomplete="off" novalidate>
+      <div class="field">
+        <label for="username">Usuario</label>
+        <div class="control">
+          <svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5Zm0 2c-4.418 0-8 2.239-8 5v1h16v-1c0-2.761-3.582-5-8-5Z" fill="currentColor" opacity=".8"/></svg>
+          <input type="text" id="username" placeholder="Usuario" required autofocus />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="password">Contraseña</label>
+        <div class="control">
+          <svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M17 9V7a5 5 0 0 0-10 0v2H5v12h14V9Zm-8 0V7a3 3 0 0 1 6 0v2Z" fill="currentColor" opacity=".8"/></svg>
+          <input type="password" id="password" placeholder="Contraseña" required />
+          <button type="button" class="eye" id="togglePwd">Mostrar</button>
+        </div>
+        <div id="caps" class="caps"></div>
+      </div>
+
+      <label class="remember">
+        <input type="checkbox" id="remember" /> Mantener sesión iniciada
+      </label>
+
+      <div class="actions">
+        <button class="btn" type="submit" id="submitBtn">
+          Iniciar sesión <span class="spinner" id="spinner"></span>
+        </button>
+      </div>
+
+      <div id="errorMsg" class="error" role="alert" aria-live="polite">
+        <span>⚠️ Usuario o contraseña incorrectos</span>
+      </div>
+
+      <!-- AVISO inferior solicitado -->
+      <p class="note">
+        Esta página es exclusiva para la gestión interna de <strong>Torelli</strong>.  
+        Si no perteneces a la empresa o no reconoces este acceso, abandona esta página <strong>inmediatamente</strong>.
+      </p>
+    </form>
+  </section>
+
+  <script>
+    /* ====== Credenciales de ejemplo (ajusta en prod) ====== */
+    const VALID_USER = "Torelli";
+    const VALID_PASS = "Torelli123";
+    const SESSION_KEY = "torelli_auth";
+
+    /* ====== DOM ====== */
+    const form = document.getElementById("loginForm");
+    const userEl = document.getElementById("username");
+    const passEl = document.getElementById("password");
+    const errEl  = document.getElementById("errorMsg");
+    const capsEl = document.getElementById("caps");
+    const rememberEl = document.getElementById("remember");
+    const togglePwd = document.getElementById("togglePwd");
+    const submitBtn = document.getElementById("submitBtn");
+    const spinner = document.getElementById("spinner");
+
+    // Mostrar/ocultar contraseña
+    togglePwd.addEventListener("click", ()=>{
+      const isPwd = passEl.type === "password";
+      passEl.type = isPwd ? "text" : "password";
+      togglePwd.textContent = isPwd ? "Ocultar" : "Mostrar";
+      passEl.focus();
+    });
+
+    // Detector de Caps Lock
+    ["keydown","keyup"].forEach(ev=>{
+      passEl.addEventListener(ev, (e)=>{
+        if (e.getModifierState && e.getModifierState("CapsLock")) {
+          capsEl.textContent = "Bloq Mayús activado";
+        } else {
+          capsEl.textContent = "";
+        }
+      });
+    });
+
+    // Restaurar sesión si "remember"
+    (function restoreSession(){
+      try{
+        const raw = localStorage.getItem(SESSION_KEY);
+        if(raw === "1") location.href = "panel.html";
+      }catch(_){}
+    })();
+
+    form.addEventListener("submit", (e)=>{
+      e.preventDefault();
+      errEl.classList.remove("show");
+
+      const u = userEl.value.trim();
+      const p = passEl.value.trim();
+
+      submitBtn.disabled = true; spinner.style.display = "inline-block";
+
+      setTimeout(()=>{
+        if (u === VALID_USER && p === VALID_PASS) {
+          try{
+            if(rememberEl.checked) localStorage.setItem(SESSION_KEY, "1");
+            else sessionStorage.setItem(SESSION_KEY, "1");
+          }catch(_){}
+          window.location.href = "panel.html";
+        } else {
+          errEl.classList.add("show");
+          form.animate(
+            [{transform:"translateX(0)"},{transform:"translateX(-6px)"},{transform:"translateX(6px)"},{transform:"translateX(0)"}],
+            {duration:300, easing:"ease-out"}
+          );
+          submitBtn.disabled = false; spinner.style.display = "none";
+          passEl.focus(); passEl.select();
+        }
+      }, 240);
+    });
+
+    /* ====== Canvas: partículas discretas y vignette suave ====== */
+    (function(){
+      const c = document.getElementById("fx");
+      const ctx = c.getContext("2d", { alpha: true, desynchronized: true });
+      let W, H, dpr;
+
+      function resize(){
+        dpr = Math.max(1, Math.min(window.devicePixelRatio||1, 2));
+        W = c.clientWidth; H = c.clientHeight;
+        c.width = Math.floor(W*dpr); c.height = Math.floor(H*dpr);
+        ctx.setTransform(dpr,0,0,dpr,0,0);
+      }
+      window.addEventListener("resize", resize, {passive:true}); resize();
+
+      const particles = [];
+      const P_COUNT = Math.min(90, Math.floor((W*H)/30000)+30);
+      function rnd(a,b){return Math.random()*(b-a)+a}
+
+      for(let i=0;i<P_COUNT;i++){
+        particles.push({ x:rnd(0,W), y:rnd(0,H), vx:rnd(-.18,.18), vy:rnd(-.16,.16), r:rnd(0.6,1.6), a:rnd(.05,.18) });
+      }
+
+      let last = performance.now();
+      function tick(now){
+        const dt = Math.min(33, now - last); last = now;
+        ctx.clearRect(0,0,W,H);
+
+        ctx.save(); ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = "rgba(170,190,230,0.10)";
+        for(const p of particles){
+          p.x += p.vx * dt*0.06; p.y += p.vy * dt*0.06;
+          if(p.x < -10) p.x = W+10; if(p.x > W+10) p.x = -10;
+          if(p.y < -10) p.y = H+10; if(p.y > H+10) p.y = -10;
+          ctx.globalAlpha = p.a;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+        }
+        ctx.restore();
+
+        const g = ctx.createRadialGradient(W/2, H/2, Math.min(W,H)*0.2, W/2, H/2, Math.max(W,H)*0.7);
+        g.addColorStop(0, "rgba(0,0,0,0)");
+        g.addColorStop(1, "rgba(0,0,0,0.35)");
+        ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
+

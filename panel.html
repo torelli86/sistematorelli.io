@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TORELLI - Panel (Listado + Contratos)</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <style>
+    :root{
+      --bg:#0f1724; --bg-soft:#0b1320; --card:#101928; --border:#1f2a44;
+      --text:#e6ebf5; --muted:#9aa3b2; --primary:#5eead4; --accent:#7aa2ff; --danger:#ff6b6b; --warn:#ffd166;
+      --hover:#162338; --radius:14px; --shadow:0 10px 28px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{margin:0; display:flex; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,'Helvetica Neue',Arial}
+
+    /* Sidebar */
+    .sidebar{position:sticky; top:0; height:100vh; width:260px; background:linear-gradient(180deg,#0b1320 0%,#0d1728 100%); border-right:1px solid var(--border); padding:22px 16px; display:flex; flex-direction:column; gap:16px; box-shadow:var(--shadow)}
+    .brand{display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; background:rgba(255,255,255,.04)}
+    .brand i{font-size:20px; color:var(--primary)}
+    .brand h1{font-size:16px; margin:0}
+    .brand small{display:block; color:var(--muted)}
+    nav{display:flex; flex-direction:column; gap:6px; margin-top:6px}
+    .link{display:flex; align-items:center; gap:12px; padding:12px; border-radius:12px; color:var(--text); text-decoration:none; transition:.14s; border:1px solid transparent}
+    .link i{width:20px; text-align:center; color:var(--muted)}
+    .link:hover{background:var(--hover); transform:translateY(-1px); border-color:var(--border)}
+    .link.active{background:rgba(94,234,212,.1); color:var(--primary); border-color:rgba(94,234,212,.35)}
+    .link.active i{color:var(--primary)}
+    .spacer{flex:1}
+    .logout{display:flex; align-items:center; gap:12px; padding:12px; border-radius:12px; background:rgba(255,107,107,.1); color:#ffd3d3; border:1px solid rgba(255,107,107,.35); cursor:pointer; transition:.14s}
+    .logout:hover{filter:brightness(1.05); transform:translateY(-1px)}
+    .logout i{color:var(--danger)}
+    @media (max-width:900px){ .sidebar{width:88px; padding:18px 10px} .brand h1,.brand small,.link span,.logout span{display:none} .link{justify-content:center} }
+
+    /* Content */
+    .content{flex:1; min-width:0; height:100vh; overflow:auto; padding:28px; background:
+      radial-gradient(1200px 600px at -10% -10%, rgba(94,234,212,.08), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(59,130,246,.08), transparent 60%),
+      var(--bg)}
+    .container{max-width:1180px; margin:0 auto; display:flex; flex-direction:column; gap:18px}
+    .page-title{font-size:22px; display:flex; align-items:center; gap:10px; margin:0}
+    .toolbar{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+    .filter{background:var(--card); border:1px solid var(--border); border-radius:10px; padding:8px 10px; color:var(--text)}
+    .chips{display:flex; gap:8px; flex-wrap:wrap}
+    .chip{padding:6px 10px; border:1px solid var(--border); border-radius:999px; background:var(--card); color:var(--muted); cursor:pointer; font-size:13px}
+    .chip.active{color:var(--primary); border-color:rgba(94,234,212,.45); background:rgba(94,234,212,.08)}
+
+    /* Grid */
+    .grid{display:grid; grid-template-columns:repeat(3, 1fr); gap:16px}
+    @media (max-width:1100px){ .grid{grid-template-columns:repeat(2,1fr)} }
+    @media (max-width:700px){ .grid{grid-template-columns:1fr} }
+
+    /* Card */
+    .card{ position:relative; background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:12px; }
+    .equip-img{width:100%; height:160px; border-radius:10px; object-fit:cover; background:#0c1422; border:1px solid var(--border)}
+    .meta{display:flex; flex-direction:column; gap:6px}
+    .meta h4{margin:0; font-size:16px; display:flex; align-items:center; gap:8px}
+    .muted{color:var(--muted); font-size:13px}
+    .badges{display:flex; gap:8px; flex-wrap:wrap; margin-top:6px}
+    .badge{font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--border); background:#0c1422}
+    .badge.ok{border-color:rgba(94,234,212,.45); color:var(--primary); background:rgba(94,234,212,.08)}
+    .badge.warn{border-color:rgba(255,209,102,.55); color:#ffe8a6; background:rgba(255,209,102,.12)}
+    .actions{margin-top:auto; display:flex; gap:8px; justify-content:flex-start; flex-wrap:wrap}
+    .btn{padding:10px 12px; border-radius:10px; background:#0c182a; border:1px solid var(--border); color:#fff; cursor:pointer}
+    .btn:hover{background:var(--hover)}
+    .btn.danger{border-color:rgba(255,107,107,.45); background:rgba(255,107,107,.08); color:#ffb6b6}
+    .ribbon{position:absolute; top:10px; right:-4px; background:linear-gradient(90deg,#f59e0b,#ef4444); color:#fff; font-size:12px; padding:3px 10px; border-radius:999px 0 0 999px; box-shadow:var(--shadow)}
+
+    /* Detalle ordenado */
+    .kvlist{margin-top:4px; display:grid; gap:6px}
+    .kv{display:grid; grid-template-columns:160px 1fr; gap:8px; align-items:center}
+    .kv .k{color:#9aa3b2; font-size:12px}
+    .kv .v{font-size:12px; padding:4px 8px; border:1px solid var(--border); border-radius:999px; background:#0c1422; width:max-content}
+    .kv .v.warn{border-color:rgba(255,209,102,.55); background:rgba(255,209,102,.12); color:#ffe8a6}
+    .kv .v.wrap{display:block; width:100%; max-width:100%; white-space:normal; overflow-wrap:anywhere; word-break:break-word; line-height:1.35; border-radius:10px}
+
+    /* Empty state */
+    .empty{ grid-column:1 / -1; display:flex; flex-direction:column; align-items:center; gap:12px; padding:32px; border:1px dashed var(--border); border-radius:12px; background:rgba(255,255,255,.02) }
+    .empty i{font-size:28px; color:#7aa2ff}
+
+    /* Overlay + Drawer */
+    .overlay{position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:flex-start; justify-content:center; padding:32px 18px; z-index:20}
+    .drawer{ width:min(1020px, 96vw); max-height:92vh; display:flex; flex-direction:column; background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); overflow:hidden; }
+    .drawer-header{flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--border)}
+    .drawer-title{display:flex; align-items:center; gap:10px}
+    .tabs{flex:0 0 auto; display:flex; gap:6px; padding:10px 12px; border-bottom:1px solid var(--border); background:#0d1726}
+    .tab{padding:8px 10px; border-radius:10px; border:1px solid var(--border); background:#0c1422; color:#9aa3b2; cursor:pointer; font-size:13px}
+    .tab.active{color:var(--primary); border-color:rgba(94,234,212,.45); background:rgba(94,234,212,.08)}
+    .drawer-body{flex:1 1 auto; padding:16px; display:grid; gap:14px; overflow-y:auto; scrollbar-width:thin}
+    .row{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+    .field{display:flex; flex-direction:column; gap:6px}
+    .field label{font-size:13px; color:#c7cfdf}
+    .input, .select, .textarea{background:#0c1422; border:1px solid var(--border); border-radius:10px; color:#fff; padding:10px}
+    .textarea{min-height:80px; resize:vertical}
+    .divider{height:1px; background:var(--border); margin:8px 0}
+    .cols-3{display:grid; grid-template-columns:repeat(3, 1fr); gap:12px}
+    .checkgrid{display:grid; grid-template-columns:repeat(3, 1fr); gap:10px}
+    .check{display:flex; align-items:center; gap:8px; background:#0c1422; border:1px solid var(--border); padding:8px 10px; border-radius:10px}
+    .check input{accent-color:#22d3ee; width:16px; height:16px}
+    .help{color:#9aa3b2; font-size:12px}
+    iframe.map{width:100%; height:220px; border:1px solid var(--border); border-radius:12px}
+    .drawer-footer{flex:0 0 auto; display:flex; gap:8px; justify-content:flex-end; padding:12px 16px; border-top:1px solid var(--border); background:#0d1726}
+    .btn.primary{border-color:rgba(94,234,212,.45); background:rgba(94,234,212,.08); color:var(--primary)}
+    .btn.danger{border-color:rgba(255,107,107,.45); background:rgba(255,107,107,.08); color:#ffb6b6}
+
+    .toast{position:fixed; bottom:22px; right:22px; background:#0c1422; color:#cfe8e4; border:1px solid rgba(94,234,212,.35); padding:10px 14px; border-radius:10px; box-shadow:var(--shadow); display:none; z-index:40}
+
+    /* PIN Modal */
+    .pin-overlay{ position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:50; }
+    .pin-modal{ width:min(380px, 92vw); background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); overflow:hidden; }
+    .pin-header{display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--border)}
+    .pin-header i{color:var(--danger)}
+    .pin-title{font-weight:700}
+    .pin-body{padding:14px 16px; display:grid; gap:10px}
+    .pin-actions{display:flex; gap:10px; justify-content:flex-end; padding:12px 16px; border-top:1px solid var(--border); background:#0d1726}
+    .pin-input{ background:#0c1422; border:1px solid var(--border); border-radius:10px; color:#fff; padding:10px; font-size:18px; letter-spacing:2px; text-align:center; }
+    .pin-input:focus{outline:2px solid rgba(94,234,212,.35)}
+    .pin-error{color:#ffb6b6; font-size:13px; min-height:1.2em}
+    .btn.ghost{background:transparent}
+
+    /* Firma Modal */
+    .sig-overlay{ position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:60; }
+    .sig-modal{ width:min(720px, 96vw); background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); overflow:hidden; }
+    .sig-header{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px; border-bottom:1px solid var(--border)}
+    .sig-title{display:flex; align-items:center; gap:10px; font-weight:700}
+    .sig-body{padding:14px 16px; display:grid; gap:10px}
+    .sig-canvas-wrap{ background:#0c1422; border:1px dashed var(--border); border-radius:12px; padding:10px; }
+    .sig-canvas{ width:100%; height:220px; display:block; background:#0b1320; border-radius:10px; touch-action:none; cursor:crosshair }
+    .sig-actions{display:flex; gap:10px; justify-content:flex-end; padding:12px 16px; border-top:1px solid var(--border); background:#0d1726}
+    .sig-help{color:#9aa3b2; font-size:12px}
+
+    /* ALERTA */
+    .alerta-checklist {
+      position: fixed; top: -80px; left: 50%; transform: translateX(-50%);
+      background: linear-gradient(90deg, #FFD166, #FFB347); color: #222;
+      padding: 14px 20px; font-weight: bold; border-radius: 10px;
+      box-shadow: 0 6px 16px rgba(0,0,0,.25); z-index: 9999;
+      display: flex; align-items: center; gap: 10px; min-width: 320px; max-width: 90%;
+      transition: top .4s ease, opacity .4s ease; opacity: 0;
+    }
+    .alerta-checklist.mostrar { top: 20px; opacity: 1; }
+    .alerta-checklist i { font-size: 20px; color: #b85600; }
+    .alerta-checklist .cerrar-alerta { margin-left: auto; cursor: pointer; font-size: 18px; color: #444; background: none; border: none; }
+  </style>
+</head>
+<body>
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <i class="fa-solid fa-truck-ramp-box"></i>
+      <div>
+        <h1>TORELLI • Admin</h1>
+        <small>Gestión de equipos</small>
+      </div>
+    </div>
+
+    <nav>
+      <a class="link active" id="linkListado" href="#listado"><i class="fa-solid fa-list-check"></i><span>Listado</span></a>
+      <a class="link" href="agregar.html"><i class="fa-solid fa-square-plus"></i><span>Agregar equipo</span></a>
+      <a class="link" href="logs.html"><i class="fa-solid fa-clock-rotate-left"></i><span>Logs</span></a>
+      <a class="link" id="linkContratos" href="#contratos"><i class="fa-solid fa-file-contract"></i><span>Contratos</span></a>
+      <a class="link" href="configuracion.html"><i class="fa-solid fa-gear"></i><span>Configuración</span></a>
+    </nav>
+
+    <div class="spacer"></div>
+    <button class="logout" id="btnLogout" type="button"><i class="fa-solid fa-right-from-bracket"></i><span>Cerrar sesión</span></button>
+  </aside>
+
+  <!-- CONTENT -->
+  <main class="content">
+    <div class="container">
+      <!-- Vista Equipos -->
+      <section id="equiposView">
+        <h2 class="page-title"><i class="fa-solid fa-clipboard-list"></i> Listado de equipos</h2>
+        <div class="toolbar">
+          <select id="estadoFilter" class="filter">
+            <option value="todos">Todos los estados</option>
+            <option value="disponible">Disponible</option>
+            <option value="rentado">Rentado</option>
+            <option value="revision">En revisión</option>
+          </select>
+          <input id="q" class="filter" placeholder="Buscar por marca/modelo/tipo…"/>
+          <div class="chips">
+            <button class="chip" data-chip="hoy" type="button">Rentados hoy</button>
+            <button class="chip" data-chip="semana" type="button">Regresan esta semana</button>
+            <button class="chip" data-chip="pendiente" type="button">Con pendientes activos</button>
+            <button class="chip" data-chip="disponibles" type="button">Disponibles</button>
+          </div>
+        </div>
+        <div id="grid" class="grid"></div>
+      </section>
+
+      <!-- Vista Contratos -->
+      <section id="contratosView" style="display:none">
+        <h2 class="page-title"><i class="fa-solid fa-file-contract"></i> Contratos</h2>
+        <div class="toolbar">
+          <input id="qContracts" class="filter" placeholder="Buscar por cliente/equipo/ubicación…"/>
+          <div class="chips" id="contractsChips">
+            <button class="chip active" data-scope="todos" type="button">Todos</button>
+            <button class="chip" data-scope="firmados" type="button">Con firma</button>
+            <button class="chip" data-scope="omitidos" type="button">Sin firma</button>
+          </div>
+        </div>
+        <div id="contractsGrid" class="grid"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- DRAWER -->
+  <div id="overlay" class="overlay" role="dialog" aria-modal="true">
+    <div class="drawer">
+      <div class="drawer-header">
+        <div class="drawer-title">
+          <i class="fa-solid fa-truck"></i>
+          <div>
+            <div id="dwTitle" style="font-weight:600">Equipo</div>
+            <div id="dwSub" class="help">Control de salida y renta</div>
+          </div>
+        </div>
+        <button id="btnClose" class="btn" type="button">Cerrar</button>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="renta" type="button">Datos de renta</button>
+        <button class="tab" data-tab="salida" type="button">Checklist salida</button>
+        <button class="tab" data-tab="regreso" type="button">Checklist regreso</button>
+        <button class="tab" data-tab="archivos" type="button">Archivos</button>
+        <button class="tab" data-tab="historial" type="button">Historial</button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- RENTA -->
+        <div class="tabpane" id="tab-renta">
+          <div class="row">
+            <div class="field">
+              <label>Estado actual</label>
+              <select id="fEstado" class="select">
+                <option value="disponible">Disponible</option>
+                <option value="rentado">Rentado</option>
+                <option value="revision">En revisión</option>
+              </select>
+              <div id="leadHelp" class="help">“Rentado” se aplicará si hay Cliente actual.</div>
+            </div>
+            <div class="field">
+              <label>Cliente actual</label>
+              <input id="fCliente" class="input" placeholder="Nombre o empresa"/>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Ubicación de uso (dirección)</label>
+            <input id="fUbicacion" class="input" placeholder="Calle, número, ciudad"/>
+            <div class="help">Se actualizará el mapa con esta dirección.</div>
+          </div>
+
+          <iframe id="fMapa" class="map" src=""></iframe>
+
+          <div class="row">
+            <div class="field">
+              <label>Fecha de salida</label>
+              <input id="fFSalida" type="date" class="input"/>
+            </div>
+            <div class="field">
+              <label>Fecha programada de regreso</label>
+              <input id="fFRegreso" type="date" class="input"/>
+              <div id="alertHelp" class="help">Se mostrará alerta 3 días antes.</div>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="field">
+              <label>Responsable en sitio (nombre)</label>
+              <input id="fRespNom" class="input" placeholder="Nombre"/>
+            </div>
+            <div class="field">
+              <label>Teléfono del responsable</label>
+              <input id="fRespTel" class="input" placeholder="+52…"/>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Notas especiales del cliente</label>
+            <textarea id="fNotas" class="textarea" placeholder="Observaciones, restricciones…"></textarea>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="row">
+            <div class="field">
+              <label>¿Tiene pendiente activo? (⚠)</label>
+              <select id="fPendiente" class="select">
+                <option value="no">No</option>
+                <option value="si">Sí</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Fallas o pendientes por atender</label>
+              <input id="fPendTexto" class="input" placeholder="Ej: fuga en pistón, revisión gas…"/>
+            </div>
+          </div>
+        </div>
+
+        <!-- CHECKLIST SALIDA (dinámico) -->
+        <div class="tabpane" id="tab-salida" style="display:none">
+          <div id="csList" class="checkgrid"></div>
+          <div class="field" style="margin-top:10px">
+            <label>Comentarios adicionales (salida)</label>
+            <textarea id="csComentarios" class="textarea"></textarea>
+          </div>
+        </div>
+
+        <!-- CHECKLIST REGRESO (dinámico) -->
+        <div class="tabpane" id="tab-regreso" style="display:none">
+          <div id="crList" class="checkgrid"></div>
+          <div class="field" style="margin-top:10px">
+            <label>Comentarios adicionales (regreso)</label>
+            <textarea id="crComentarios" class="textarea"></textarea>
+          </div>
+          <div class="help">El checklist de regreso se usa después de “Marcar como devuelto”.</div>
+        </div>
+
+        <!-- ARCHIVOS -->
+        <div class="tabpane" id="tab-archivos" style="display:none">
+          <div class="row">
+            <div class="field">
+              <label>Video del equipo al salir (MP4/MOV, máx ~12MB)</label>
+              <input id="fVideo" type="file" accept="video/*" class="input"/>
+              <div id="videoInfo" class="help"></div>
+            </div>
+            <div class="field">
+              <label>Contrato firmado (PDF o imagen)</label>
+              <input id="fContrato" type="file" accept="application/pdf,image/*" class="input"/>
+              <div id="contratoInfo" class="help"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- HISTORIAL -->
+        <div class="tabpane" id="tab-historial" style="display:none">
+          <div id="histList" class="cols-3"></div>
+          <div class="help">Se guarda un resumen de ubicaciones con fechas de salida y regreso.</div>
+        </div>
+      </div>
+
+      <div class="drawer-footer">
+        <button id="btnDevuelto" class="btn danger" type="button">Marcar como devuelto</button>
+        <div style="flex:1"></div>
+        <button id="btnGuardar" class="btn primary" type="button">Guardar cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">Hecho</div>
+
+  <!-- PIN MODAL -->
+  <div id="pinOverlay" class="pin-overlay" aria-modal="true" role="dialog">
+    <div class="pin-modal" role="document">
+      <div class="pin-header">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <div class="pin-title">Confirmar eliminación</div>
+      </div>
+      <div class="pin-body">
+        <div class="muted">Ingresa el PIN para eliminar el equipo. Esta acción no se puede deshacer.</div>
+        <input id="pinInput" class="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="one-time-code"/>
+        <div id="pinError" class="pin-error"></div>
+      </div>
+      <div class="pin-actions">
+        <button id="pinCancel" class="btn ghost" type="button">Cancelar</button>
+        <button id="pinSubmit" class="btn danger" type="button">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIRMA MODAL -->
+  <div id="sigOverlay" class="sig-overlay" aria-modal="true" role="dialog">
+    <div class="sig-modal" role="document">
+      <div class="sig-header">
+        <div class="sig-title"><i class="fa-solid fa-signature"></i> Firma del Arrendatario</div>
+        <button id="sigCloseX" class="btn" type="button">Cerrar</button>
+      </div>
+      <div class="sig-body">
+        <div class="sig-help">Dibuja la firma del arrendatario con el mouse o con el dedo (en móvil). Usa “Limpiar” si necesitas repetirla.</div>
+        <div class="sig-canvas-wrap">
+          <canvas id="sigCanvas" class="sig-canvas"></canvas>
+        </div>
+        <div class="sig-help" id="sigWarn" style="display:none; color:#ffb6b6">La firma está vacía, dibuja algo antes de guardar.</div>
+      </div>
+      <div class="sig-actions">
+        <button id="sigClear" class="btn" type="button">Limpiar</button>
+        <button id="sigCancel" class="btn ghost" type="button">Cancelar</button>
+        <button id="sigSave" class="btn primary" type="button">Guardar firma y ENTREGAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Supabase SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- ================== SUPABASE CONFIG (equipos + contratos + storage) ================== -->
+  <script>
+    /* Reemplaza por tus credenciales si hace falta */
+    const SUPABASE_URL = "https://grwnclkpebgwvjgoyzin.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdyd25jbGtwZWJnd3ZqZ295emluIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTQ4MzgzMDAsImV4cCI6MjA3MDQxNDMwMH0.nbBB80O8pEcJMRs1rUNafOo2jHYiiWij1uqohyqvJ6I";
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const SUPA_TABLE = "equipos_app";
+    const SUPA_CONTRACTS_TABLE = "contratos_app";
+    const STORAGE_BUCKET = "contratos";
+
+    // --- NUEVO: cache local si Supabase falla ---
+    const CONTRACTS_CACHE_KEY = 'contratos_cache';
+    function getContractsCache(){ try{ return JSON.parse(localStorage.getItem(CONTRACTS_CACHE_KEY) || '[]'); }catch{ return []; } }
+    function setContractsCache(arr){ localStorage.setItem(CONTRACTS_CACHE_KEY, JSON.stringify(arr || [])); }
+    function pushCacheContrato(rec){
+      const cache=getContractsCache();
+      const i=cache.findIndex(x=>x.id===rec.id);
+      if(i>=0) cache[i]=rec; else cache.unshift(rec);
+      setContractsCache(cache);
+    }
+
+    /* ===== Equipos: load / save / delete ===== */
+    async function supaLoadEquipos() {
+      try {
+        const { data, error } = await supabase
+          .from(SUPA_TABLE)
+          .select("id, data")
+          .order("updated_at", { ascending: false });
+        if (error) { console.warn("[supabase] load error:", error.message); return null; }
+        return (data || []).map(r => {
+          const obj = r.data || {};
+          if (!obj.id) obj.id = r.id;
+          return obj;
+        });
+      } catch (e) {
+        console.warn("[supabase] load crash:", e);
+        return null;
+      }
+    }
+
+    async function supaSaveEquipos(arr) {
+      try {
+        const rows = (arr || []).map((e, i) => {
+          let id = e.id && String(e.id).trim() ? e.id : `EQ-${String(i+1).padStart(3,'0')}`;
+          if (!e.id) e.id = id;
+          return { id, data: e, updated_at: new Date().toISOString() };
+        });
+
+        if (!rows.length) {
+          await supabase.from(SUPA_TABLE).delete().neq("id", "_never_");
+          return;
+        }
+
+        const { data: current, error: selErr } = await supabase.from(SUPA_TABLE).select("id");
+        if (selErr) console.warn("[supabase] select ids error:", selErr.message);
+
+        const cloudIds = new Set((current || []).map(r => r.id));
+        const keepIds  = new Set(rows.map(r => r.id));
+        const toDelete = [...cloudIds].filter(id => !keepIds.has(id));
+        if (toDelete.length) {
+          const { error: delErr } = await supabase.from(SUPA_TABLE).delete().in("id", toDelete);
+          if (delErr) console.warn("[supabase] bulk delete error:", delErr.message);
+        }
+
+        const { error: upErr } = await supabase.from(SUPA_TABLE).upsert(rows);
+        if (upErr) console.warn("[supabase] upsert error:", upErr.message);
+      } catch (e) {
+        console.warn("[supabase] save crash:", e);
+      }
+    }
+
+    // ====== CAMBIO CLAVE: eliminar devuelve éxito y muestra error si RLS falla ======
+    async function supaDeleteEquipo(id) {
+      try {
+        const { error } = await supabase.from(SUPA_TABLE).delete().eq("id", id);
+        if (error) {
+          console.warn("[supabase] delete error:", error.message);
+          toast(`No se pudo eliminar en la base de datos: ${error.message}`);
+          return false;
+        }
+        return true;
+      } catch (e) {
+        console.warn("[supabase] delete crash:", e);
+        toast('Error de red al eliminar en la base de datos.');
+        return false;
+      }
+    }
+
+    /* ===== Storage: subir PDF de contrato ===== */
+    async function supaUploadContrato(filePath, pdfBlob) {
+      try {
+        const { error: upErr } = await supabase
+          .storage.from(STORAGE_BUCKET)
+          .upload(filePath, pdfBlob, { upsert: true, contentType: "application/pdf" });
+        if (upErr) { console.warn("[supabase] storage upload error:", upErr.message); return null; }
+        const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(filePath);
+        return data?.publicUrl || null;
+      } catch (e) {
+        console.warn("[supabase] storage crash:", e);
+        return null;
+      }
+    }
+
+    /* ===== Contratos con fallback local ===== */
+    async function supaInsertContratoFromSnapshot(snap, firmaDataUrl) {
+      const rec = {
+        id: `CT-${new Date().toISOString().replace(/[-:TZ.]/g,'').slice(0,14)}-${snap.id || 'EQ'}`,
+        ts: new Date().toISOString(),
+        equipo: { id: snap.id, marca: snap.marca, modelo: snap.modelo, tipo: snap.tipo, capacidad: snap.capacidad },
+        renta: {
+          cliente: snap.renta?.cliente || '',
+          ubicacion: snap.renta?.ubicacion || '',
+          fechaSalida: snap.renta?.fechaSalida || '',
+          fechaRegreso: snap.renta?.fechaRegreso || '',
+          respNom: snap.renta?.respNom || '',
+          respTel: snap.renta?.respTel || '',
+          notas: snap.renta?.notas || ''
+        },
+        firma_data_url: firmaDataUrl || snap.firmaDataUrl || null,
+        url: null
+      };
+
+      // Guardar en cache siempre
+      pushCacheContrato(rec);
+
+      try {
+        const { data, error } = await supabase
+          .from(SUPA_CONTRACTS_TABLE)
+          .insert(rec)
+          .select()
+          .single();
+
+        if (error) {
+          console.warn("[supabase] contratos insert error:", error.message);
+          toast('No pude guardar en Supabase (guardado local). Revisa políticas RLS.');
+          return rec;
+        }
+        pushCacheContrato(data || rec);
+        return data || rec;
+      } catch (e) {
+        console.warn("[supabase] contratos insert crash:", e);
+        toast('Error de red guardando contrato (guardado local).');
+        return rec;
+      }
+    }
+
+    async function supaUpdateContratoUrl(id, url) {
+      try {
+        const { error } = await supabase
+          .from(SUPA_CONTRACTS_TABLE)
+          .update({ url })
+          .eq("id", id);
+
+        const cache=getContractsCache();
+        const i=cache.findIndex(r=>r.id===id);
+        if(i>=0){ cache[i].url=url; setContractsCache(cache); }
+
+        if (error) {
+          console.warn("[supabase] contratos update url error:", error.message);
+          toast('No pude actualizar URL en Supabase (actualizado local).');
+        }
+      } catch (e) {
+        console.warn("[supabase] contratos update url crash:", e);
+        toast('Error de red actualizando URL (actualizado local).');
+      }
+    }
+
+    async function supaListContratos() {
+      try {
+        const { data, error } = await supabase
+          .from(SUPA_CONTRACTS_TABLE)
+          .select("*")
+          .order("ts", { ascending: false });
+
+        if (error) {
+          console.warn("[supabase] contratos list error:", error.message);
+          const cache=getContractsCache();
+          if(cache.length) toast('Mostrando contratos guardados localmente (revisa RLS).');
+          return cache;
+        }
+        if (Array.isArray(data) && data.length){
+          setContractsCache(data);
+          return data;
+        }
+        // DB vacía → muestra cache
+        return getContractsCache();
+      } catch (e) {
+        console.warn("[supabase] contratos list crash:", e);
+        const cache=getContractsCache();
+        if(cache.length) toast('Mostrando contratos guardados localmente (sin conexión).');
+        return cache;
+      }
+    }
+  </script>
+
+  <script>
+    const LS_KEY = 'equipos';
+    const SESSION_KEY = 'torelli_auth';
+    const SETTINGS_KEY = 'torelli_settings';
+
+    /* ===== Utilidades y logs ===== */
+    const getEquipos = () => JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+    const setEquipos = (arr) => { localStorage.setItem(LS_KEY, JSON.stringify(arr)); supaSaveEquipos(arr); };
+    const getSettings = () => JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    const toast = (msg='Hecho')=>{ const t = document.getElementById('toast'); t.textContent = msg; t.style.display='block'; setTimeout(()=> t.style.display='none', 2600); };
+
+    const LOGS_KEY = 'equipos_logs';
+    const getLogs = () => JSON.parse(localStorage.getItem(LOGS_KEY) || '[]');
+    const setLogs = (arr) => localStorage.setItem(LOGS_KEY, JSON.stringify(arr));
+    function addLog(type, equipoId, data={}, by='Usuario'){ const entry = { ts: Date.now(), type, equipoId, data, by }; const logs = getLogs(); logs.push(entry); setLogs(logs); }
+
+    function normalizeIds(){
+      const eq = getEquipos(); let changed=false;
+      eq.forEach((e,i)=>{ if(!e.id || !String(e.id).trim()){ e.id=`EQ-${String(i+1).padStart(3,'0')}`; changed=true; }});
+      if(changed) setEquipos(eq);
+    }
+
+    const grid = document.getElementById('grid');
+    const estadoFilter = document.getElementById('estadoFilter');
+    const q = document.getElementById('q');
+    const chips = document.querySelectorAll('.chip');
+
+    function get(obj, path){ return path.split('.').reduce((o,k)=> (o && k in o) ? o[k] : undefined, obj); }
+    function diffKeys(a,b, keys){ const ch = []; keys.forEach(k=>{ const va = get(a,k); const vb = get(b,k); if (JSON.stringify(va) !== JSON.stringify(vb)) ch.push(k); }); return ch; }
+    function daysUntil(dateStr){ if(!dateStr) return null; const d = new Date(dateStr+'T00:00:00'); const now = new Date(); now.setHours(0,0,0,0); return Math.round((d - now)/86400000); }
+    function computeEstado(e){ if(e.renta?.cliente) return 'rentado'; if(e.estado==='revision') return 'revision'; return 'disponible'; }
+    const getLeadDays = ()=>{ const v = getSettings().alert_lead_days; return (typeof v==='number' && v>0) ? v : 3; };
+
+    /* PIN eliminar */
+    const getDeletePin = () => (getSettings().delete_pin || '1234');
+    function getPinState(){ return JSON.parse(localStorage.getItem('torelli_pin_state') || '{"fails":0,"locked_until":0}'); }
+    function setPinState(st){ localStorage.setItem('torelli_pin_state', JSON.stringify(st)); }
+    function isPinLocked(){ const st = getPinState(); return Date.now() < (st.locked_until || 0); }
+    function remainingLockMinutes(){ const st = getPinState(); const ms = (st.locked_until||0) - Date.now(); return Math.ceil(ms/60000); }
+    function registerPinFail(){ const cfg = getSettings(); const max = cfg.pin_max_attempts ?? 5; const mins = cfg.pin_lock_minutes ?? 15; const st = getPinState(); st.fails = (st.fails||0) + 1; if(st.fails >= max){ st.locked_until = Date.now() + mins*60000; st.fails = 0; } setPinState(st); return { max, fails: st.fails }; }
+    function registerPinSuccess(){ setPinState({fails:0, locked_until:0}); }
+
+    let pendingDeleteId = null;
+    const pinOverlay = document.getElementById('pinOverlay');
+    const pinInput   = document.getElementById('pinInput');
+    const pinError   = document.getElementById('pinError');
+    const pinCancel  = document.getElementById('pinCancel');
+    const pinSubmit  = document.getElementById('pinSubmit');
+
+    function openPinModal(equipoId){ pendingDeleteId = equipoId; pinError.textContent = ''; pinInput.value = ''; pinOverlay.style.display = 'flex'; setTimeout(()=>pinInput.focus(), 0); }
+    function closePinModal(){ pinOverlay.style.display = 'none'; pendingDeleteId = null; }
+    function deleteEquipo(id){ if(!id) return; if(!confirm(`¿Eliminar el equipo ${id}? Esta acción no se puede deshacer.`)) return; openPinModal(id); }
+
+    /* ====== Render Equipos ====== */
+    function render(){
+      const term = (q.value||'').trim().toLowerCase();
+      const filtro = estadoFilter.value;
+      const activeChip = [...chips].find(c=>c.classList.contains('active'))?.dataset.chip;
+
+      const all = getEquipos();
+      grid.innerHTML = '';
+
+      if (!all.length) {
+        grid.innerHTML = `
+          <div class="empty">
+            <i class="fa-solid fa-box-open"></i>
+            <div style="font-weight:600">Aún no hay equipos</div>
+            <div class="muted">Agrega tu primer montacargas para verlo aquí.</div>
+            <a href="agregar.html" class="btn" style="text-decoration:none">Agregar equipo</a>
+          </div>`;
+        return;
+      }
+
+      const equipos = all.filter(e=>{
+        const hay = [e.marca,e.modelo,e.tipo,e.id].join(' ').toLowerCase().includes(term);
+        if(!hay) return false;
+        const est = computeEstado(e);
+        if(filtro!=='todos' && est!==filtro) return false;
+        if(activeChip==='disponibles' && est!=='disponible') return false;
+        if(activeChip==='pendiente' && !e.pendienteActivo) return false;
+        if(activeChip==='hoy'){ const hoy=new Date().toISOString().slice(0,10); if(e.renta?.fechaSalida!==hoy) return false; }
+        if(activeChip==='semana'){ const d=daysUntil(e.renta?.fechaRegreso); if(d==null||d<0||d>7) return false; }
+        return true;
+      });
+
+      const lead = getLeadDays();
+
+      equipos.forEach((e,idx)=>{
+        const est = computeEstado(e);
+        const d = daysUntil(e.renta?.fechaRegreso);
+        const showWarn = (est==='rentado' && d!=null && d<=lead);
+
+        const card=document.createElement('div'); card.className='card';
+
+        const img=document.createElement('img'); img.className='equip-img';
+        img.src = e.img || 'data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480"><rect width="100%" height="100%" fill="#0b1320"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#7aa2ff" font-family="Segoe UI" font-size="28">${e.id || `EQ-${String(idx+1).padStart(3,'0')}`}</text></svg>`);
+        img.alt = e.id || `EQ-${String(idx+1).padStart(3,'0')}`;
+
+        const meta=document.createElement('div'); meta.className='meta';
+        const titulo = `
+          <h4>
+            ${e.id || `EQ-${String(idx+1).padStart(3,'0')}`}
+            ${e.pendienteActivo ? '<span class="badge warn">⚠ Pendiente</span>' : ''}
+            ${e.firmaDataUrl && est==='rentado' ? '<span class="badge ok">Firmado</span>' : ''}
+          </h4>
+          <div class="muted">${e.marca || '—'} / ${e.modelo || '—'} / ${e.tipo || '—'}</div>
+          <div class="badges" style="margin-top:8px">
+            <span class="badge">Horas: ${e.horas ?? '-'}</span>
+            <span class="badge">Capacidad: ${e.capacidad ? e.capacidad + ' lbs' : '-'}</span>
+            <span class="badge ${est==='disponible'?'ok': est==='rentado'?'warn':''}">
+              ${est==='disponible' ? 'Disponible' : (est==='rentado' ? 'Rentado' : 'En revisión')}
+            </span>
+            ${e.pendientesTexto ? `<span class="badge">${e.pendientesTexto}</span>` : ''}
+          </div>
+        `;
+
+        let renta = '';
+        if (est === 'rentado') {
+          const dlead = getLeadDays();
+          const d = daysUntil(e.renta?.fechaRegreso);
+          const rentaHtml = `
+            <div class="kvlist">
+              ${e.renta?.cliente ? `<div class="kv"><div class="k">Cliente</div><div class="v">${e.renta.cliente}</div></div>`:''}
+              ${(e.renta?.respNom || e.renta?.respTel) ? `<div class="kv"><div class="k">Responsable</div><div class="v">${e.renta?.respNom || ''}${e.renta?.respTel ? ` • ${e.renta.respTel}` : ''}</div></div>`:''}
+              ${e.renta?.fechaSalida ? `<div class="kv"><div class="k">Salida</div><div class="v">${e.renta.fechaSalida}</div></div>`:''}
+              ${e.renta?.fechaRegreso ? `<div class="kv"><div class="k">Regreso</div><div class="v ${d!=null&&d<=dlead?'warn':''}">${e.renta.fechaRegreso}</div></div>`:''}
+              ${e.renta?.ubicacion ? `<div class="kv"><div class="k">Ubicación</div><div class="v">${e.renta.ubicacion}</div></div>`:''}
+              ${
+                (e.archivos?.contratoUrl)
+                ? `<div class="kv"><div class="k">Contrato</div><div class="v"><a href="${e.archivos.contratoUrl}" target="_blank" style="color:inherit;text-decoration:underline">Abrir contrato</a></div></div>`
+                : `<div class="kv"><div class="k">Contrato</div><div class="v" style="cursor:pointer" id="dl-${e.id}"><i class="fa-solid fa-file-arrow-down"></i> Descargar contrato</div></div>`
+              }
+              <div class="kv">
+                <div class="k">Checklist</div>
+                <div class="v" style="cursor:pointer" id="dls-${e.id}">
+                  <i class="fa-solid fa-file-arrow-down"></i> Checklist salida
+                </div>
+              </div>
+            </div>`;
+          renta = rentaHtml;
+        }
+
+        meta.innerHTML = titulo + renta;
+
+        const actions=document.createElement('div'); actions.className='actions';
+        const btnVer=document.createElement('button');
+        btnVer.className='btn'; btnVer.type='button'; btnVer.textContent='Ver control de salida';
+        btnVer.addEventListener('click', ()=>openDrawerByIndex(idx));
+        const btnDel=document.createElement('button');
+        btnDel.className='btn danger'; btnDel.type='button'; btnDel.textContent='Eliminar';
+        btnDel.addEventListener('click', ()=>deleteEquipo(e.id));
+        actions.appendChild(btnVer); actions.appendChild(btnDel);
+
+        card.appendChild(img);
+        card.appendChild(meta);
+        card.appendChild(actions);
+
+        if(showWarn){
+          const rb=document.createElement('div'); rb.className='ribbon';
+          rb.textContent=`Regresa en ${d} día${d===1?'':'s'}`; card.appendChild(rb);
+        }
+
+        grid.appendChild(card);
+
+        if (est === 'rentado') {
+          const dl = document.getElementById(`dl-${e.id}`);
+          if (dl) dl.addEventListener('click', ()=> descargarContratoPDF(e));
+
+          const dls = document.getElementById(`dls-${e.id}`);
+          if (dls) dls.addEventListener('click', ()=> generarChecklistPDF(e, 'salida'));
+        }
+      });
+    }
+
+    /* ===== Drawer ===== */
+    const overlay=document.getElementById('overlay');
+    const btnClose=document.getElementById('btnClose');
+    const btnGuardar=document.getElementById('btnGuardar');
+    const btnDevuelto=document.getElementById('btnDevuelto');
+
+    const fEstado=document.getElementById('fEstado');
+    const fCliente=document.getElementById('fCliente');
+    const fUbicacion=document.getElementById('fUbicacion');
+    const fMapa=document.getElementById('fMapa');
+    const fFSalida=document.getElementById('fFSalida');
+    const fFRegreso=document.getElementById('fFRegreso');
+    const fRespNom=document.getElementById('fRespNom');
+    const fRespTel=document.getElementById('fRespTel');
+    const fNotas=document.getElementById('fNotas');
+    const fPendiente=document.getElementById('fPendiente');
+    const fPendTexto=document.getElementById('fPendTexto');
+    const leadHelp=document.getElementById('leadHelp');
+    const alertHelp=document.getElementById('alertHelp');
+
+    const csList = document.getElementById('csList');
+    const crList = document.getElementById('crList');
+    const csComentarios = document.getElementById('csComentarios');
+    const crComentarios = document.getElementById('crComentarios');
+
+    const fVideo=document.getElementById('fVideo');
+    const fContrato=document.getElementById('fContrato');
+    const videoInfo=document.getElementById('videoInfo');
+    const contratoInfo=document.getElementById('contratoInfo');
+
+    let currentIndex=-1;
+
+    /* ===== CHECKLIST DINÁMICO ===== */
+    const CHECKLISTS = {
+      electrico: [
+        ['Revisión de llantas','llantas'],
+        ['Revisión de dirección','direccion'],
+        ['Revisión de mangueras','mangueras'],
+        ['Revisión de canastilla','canastilla'],
+        ['Revisión de control principal','control'],
+        ['Revisión carga de batería','cargaBateria'],
+        ['Revisión de terminales de batería','terminalesBateria'],
+        ['Revisión de líquido de batería','liquidoBateria'],
+        ['Revisión de extintor','extintor'],
+        ['Revisión de torreta','torreta'],
+        ['Revisión de alarmas','alarmas'],
+        ['Revisión de cargador','cargador'],
+      ],
+      combustion: [
+        ['Aceite','aceite'],
+        ['Cambio de filtros','filtros'],
+        ['Mástil','mastil'],
+        ['Elevador','elevador'],
+        ['Extintor','extintor'],
+        ['Frenos','frenos'],
+        ['Llantas','llantas'],
+        ['Horquillas','horquillas'],
+        ['Cinturón de seguridad','cinturon'],
+        ['Contrapeso','contrapeso'],
+        ['Encendido','encendido']
+      ],
+      gaslp: [
+        ['Aceite','aceite'],
+        ['Cambio de filtros','filtros'],
+        ['Sistema GLP: fugas','glp_fugas'],
+        ['Mangueras GLP','glp_mangueras'],
+        ['Válvulas GLP','glp_valvulas'],
+        ['Carburador GLP','glp_carburador'],
+        ['Extintor','extintor'],
+        ['Frenos','frenos'],
+        ['Llantas','llantas'],
+        ['Horquillas','horquillas'],
+        ['Cinturón de seguridad','cinturon'],
+        ['Encendido','encendido']
+      ]
+    };
+    // Mapeo de tipo → set
+    function tipoToSet(tipo){
+      const t = (tipo || '').toLowerCase();
+      if(t.includes('eléct') || t.includes('electric')) return 'electrico';
+      if(t.includes('gas') || t.includes('lp')) return 'gaslp';
+      return 'combustion';
+    }
+    function renderChecklistUI(setName, target, values){
+      target.innerHTML = '';
+      const items = CHECKLISTS[setName] || CHECKLISTS.electrico;
+      items.forEach(([label, key])=>{
+        const id = `${target.id}-${key}`;
+        const wrap = document.createElement('label');
+        wrap.className='check';
+        wrap.innerHTML = `<input type="checkbox" id="${id}" data-key="${key}"/> <span>${label}</span>`;
+        const inp = wrap.querySelector('input');
+        inp.checked = !!values?.[key];
+        target.appendChild(wrap);
+      });
+    }
+    function collectChecklistFromUI(target){
+      const obj={};
+      target.querySelectorAll('input[type="checkbox"][data-key]').forEach(inp=>{
+        obj[inp.dataset.key] = !!inp.checked;
+      });
+      return obj;
+    }
+
+    function setDrawerEditable(enabled){
+      const root = document.querySelector('.drawer-body');
+      root.querySelectorAll('input, select, textarea').forEach(el=>{ el.disabled = !enabled; });
+      // comentarios de regreso se habilitan igual cuando devuelto
+      btnGuardar.disabled = !enabled;
+    }
+
+    const tabs=document.querySelectorAll('.tab');
+    function setActiveTab(name){
+      tabs.forEach(t=>t.classList.toggle('active', t.dataset.tab===name));
+      document.querySelectorAll('.tabpane').forEach(p=>p.style.display = p.id==='tab-'+name ? 'block':'none');
+      document.querySelector('.drawer-body').scrollTop=0;
+    }
+    tabs.forEach(t=>t.addEventListener('click', ()=>setActiveTab(t.dataset.tab)));
+
+    function updateMap(){ const q=encodeURIComponent(fUbicacion.value || ''); fMapa.src = q ? `https://www.google.com/maps?q=${q}&output=embed` : ''; }
+    fUbicacion.addEventListener('change', updateMap);
+
+    /* ===== Validación ===== */
+    function clearInvalid(...els){ els.forEach(el => el && el.classList.remove('invalid')); }
+    function markInvalid(...els){ els.forEach(el => el && el.classList.add('invalid')); const first = els.find(el => el); if(first){ setActiveTab('renta'); first.scrollIntoView({behavior:'smooth', block:'center'}); try{ first.focus(); }catch(_){}} }
+    function validarRentaObligatoria(){
+      clearInvalid(fEstado,fCliente,fUbicacion,fFSalida,fFRegreso,fRespNom,fRespTel,fNotas);
+      const vacio = v => !v || !String(v).trim();
+      const errs = [];
+      if(vacio(fEstado.value))   errs.push(fEstado);
+      if(vacio(fCliente.value))  errs.push(fCliente);
+      if(vacio(fUbicacion.value))errs.push(fUbicacion);
+      if(vacio(fFSalida.value))  errs.push(fFSalida);
+      if(vacio(fFRegreso.value)) errs.push(fFRegreso);
+      if(vacio(fRespNom.value))  errs.push(fRespNom);
+      if(vacio(fRespTel.value))  errs.push(fRespTel);
+      if(vacio(fNotas.value))    errs.push(fNotas);
+      if(errs.length){ markInvalid(...errs); toast('Completa todos los campos requeridos'); return false; }
+      return true;
+    }
+
+    /* ===== ALERTA ===== */
+    function mostrarAlertaChecklist(mensaje, callback) {
+      document.querySelectorAll('.alerta-checklist').forEach(el => el.remove());
+      const alerta = document.createElement('div');
+      alerta.className = 'alerta-checklist';
+      alerta.innerHTML = `
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span>${mensaje}</span>
+        <button class="cerrar-alerta" aria-label="Cerrar alerta">&times;</button>
+      `;
+      document.body.appendChild(alerta);
+      setTimeout(() => alerta.classList.add('mostrar'), 50);
+      const cerrar = () => { alerta.classList.remove('mostrar'); setTimeout(() => { alerta.remove(); if (callback) callback(); }, 400); };
+      alerta.querySelector('.cerrar-alerta').addEventListener('click', cerrar);
+      setTimeout(cerrar, 3500);
+    }
+
+    function openDrawerByIndex(idx){
+      currentIndex=idx;
+      const e=getEquipos()[idx]; if(!e) return;
+
+      const safeId=e.id || `EQ-${String(idx+1).padStart(3,'0')}`;
+      const safeMarca=e.marca || '—'; const safeModelo=e.modelo || '—';
+      document.getElementById('dwTitle').textContent=`${safeId} • ${safeMarca} / ${safeModelo}`;
+      document.getElementById('dwSub').textContent=`Horas: ${e.horas ?? '-'} • Estado: ${computeEstado(e)}`;
+
+      const lead = getLeadDays();
+      alertHelp.textContent = `Se mostrará alerta ${lead} día${lead===1?'':'s'} antes.`;
+
+      fEstado.value=e.estado || 'disponible';
+      fCliente.value=e.renta?.cliente || '';
+      fUbicacion.value=e.renta?.ubicacion || ''; updateMap();
+      fFSalida.value=e.renta?.fechaSalida || ''; fFRegreso.value=e.renta?.fechaRegreso || '';
+      fRespNom.value=e.renta?.respNom || ''; fRespTel.value=e.renta?.respTel || '';
+      fNotas.value=e.renta?.notas || '';
+      fPendiente.value=e.pendienteActivo?'si':'no'; fPendTexto.value=e.pendientesTexto || '';
+
+      // Checklist dinámico según tipo
+      const setName = tipoToSet(e.tipo);
+      renderChecklistUI(setName, csList, e.checklistSalida);
+      renderChecklistUI(setName, crList, e.checklistRegreso);
+      csComentarios.value = e.checklistSalida?.comentarios || '';
+      crComentarios.value = e.checklistRegreso?.comentarios || '';
+
+      videoInfo.textContent = e.archivos?.video?.name ? `Cargado: ${e.archivos.video.name}` : 'Sin video cargado';
+      contratoInfo.textContent = e.archivos?.contrato?.name ? `Cargado: ${e.archivos.contrato.name}` : (e.archivos?.contratoUrl ? 'Contrato en Storage' : 'Sin contrato cargado');
+      fVideo.value=''; fContrato.value='';
+
+      renderHistorial(e);
+
+      const locked = (computeEstado(e)==='rentado' && !!e.firmaDataUrl);
+      setDrawerEditable(!locked);
+      btnDevuelto.disabled = (computeEstado(e) !== 'rentado');
+
+      overlay.style.display='flex'; setActiveTab('renta');
+    }
+
+    function closeDrawer(){ overlay.style.display='none'; currentIndex=-1; }
+    btnClose.addEventListener('click', closeDrawer);
+    overlay.addEventListener('click', e=>{ if(e.target===overlay) closeDrawer(); });
+
+    /* ========= Guardado ========= */
+    let pendingSaveAfterSignature = false;
+
+    function saveDrawerChanges({withToast=true, withLogsLabel='editar'} = {}){
+      if(currentIndex<0){ alert('No hay equipo seleccionado.'); return false; }
+      const equipos=getEquipos(); const e=equipos[currentIndex]; if(!e){ alert('Equipo no encontrado.'); return false; }
+
+      if (!validarRentaObligatoria()) return false;
+
+      if(computeEstado(e)==='rentado' && e.firmaDataUrl){
+        alert('Edición bloqueada por seguridad. Devuelve el equipo para poder modificar.');
+        return false;
+      }
+
+      const before = JSON.parse(JSON.stringify(e));
+
+      e.estado=fEstado.value;
+      e.renta=e.renta||{};
+      e.renta.cliente=fCliente.value.trim();
+      e.renta.ubicacion=fUbicacion.value.trim();
+      e.renta.fechaSalida=fFSalida.value || '';
+      e.renta.fechaRegreso=fFRegreso.value || '';
+      e.renta.respNom=fRespNom.value.trim();
+      e.renta.respTel=fRespTel.value.trim();
+      e.renta.notas=fNotas.value.trim();
+      e.pendienteActivo=(fPendiente.value==='si');
+      e.pendientesTexto=fPendTexto.value.trim();
+
+      // Checklist dinámico
+      e.checklistSalida = { ...collectChecklistFromUI(csList), comentarios: (csComentarios.value||'').trim() };
+      e.checklistRegreso = { ...collectChecklistFromUI(crList), comentarios: (crComentarios.value||'').trim() };
+
+      if(fVideo.files[0]) e.archivos = { ...(e.archivos||{}), video:{ name:fVideo.files[0].name } };
+      if(fContrato.files[0]) e.archivos = { ...(e.archivos||{}), contrato:{ name:fContrato.files[0].name } };
+
+      const startingRental = !!(e.renta.cliente && e.renta.fechaSalida);
+      if(startingRental && !e.firmaDataUrl){
+        pendingSaveAfterSignature = true;
+        mostrarAlertaChecklist('ASEGÚRATE DE HACER EL CHECKLIST DE SALIDA PARA EVITAR PROBLEMAS A FUTURO', () => openSigModal());
+        return false;
+      }
+
+      if(e.renta.cliente && e.renta.fechaSalida){
+        e.historial = e.historial || [];
+        const last=e.historial[e.historial.length-1];
+        if(!last || last.regreso){ e.historial.push({ ubicacion:e.renta.ubicacion, salida:e.renta.fechaSalida, regreso:'' }); }
+        else { last.ubicacion=e.renta.ubicacion; last.salida=e.renta.fechaSalida; }
+        e.estado='rentado';
+      }else{
+        if(e.estado==='rentado' && !e.renta.cliente) e.estado='disponible';
+      }
+
+      const after = JSON.parse(JSON.stringify(e));
+      const changed = diffKeys(before, after, [
+        'estado','renta.cliente','renta.ubicacion','renta.fechaSalida','renta.fechaRegreso',
+        'renta.respNom','renta.respTel','renta.notas',
+        'pendienteActivo','pendientesTexto','checklistSalida','checklistRegreso','archivos','firmaDataUrl'
+      ]);
+      if (changed.length){ addLog(withLogsLabel, e.id, { fields: changed, before, after }, 'Usuario'); }
+
+      setEquipos(equipos); render();
+      document.getElementById('dwSub').textContent=`Horas: ${e.horas ?? '-'} • Estado: ${computeEstado(e)}`;
+
+      const locked = (computeEstado(e)==='rentado' && !!e.firmaDataUrl);
+      setDrawerEditable(!locked);
+      btnDevuelto.disabled = computeEstado(e) !== 'rentado';
+
+      if(withToast) toast('Cambios guardados');
+
+      const huboSalida = changed.includes('checklistSalida');
+      const huboRegreso = changed.includes('checklistRegreso');
+      if(huboSalida){
+        const tieneAlgo = Object.entries(e.checklistSalida).some(([k,v])=> k!=='comentarios' && v) || (e.checklistSalida.comentarios||'').trim();
+        if(tieneAlgo) generarChecklistPDF(e, 'salida');
+      }
+      if(huboRegreso){
+        const tieneAlgoR = Object.entries(e.checklistRegreso).some(([k,v])=> k!=='comentarios' && v) || (e.checklistRegreso.comentarios||'').trim();
+        if(tieneAlgoR) generarChecklistPDF(e, 'regreso');
+      }
+
+      return true;
+    }
+
+    btnGuardar.addEventListener('click', ()=>{ saveDrawerChanges({withToast:true, withLogsLabel:'editar'}); });
+
+    function renderHistorial(e){
+      const box=document.getElementById('histList'); box.innerHTML='';
+      (e.historial||[]).slice().reverse().forEach(h=>{
+        const card=document.createElement('div'); card.className='card';
+        card.innerHTML=`<div><div style="font-weight:600">${h.ubicacion || '(Sin ubicación)'}</div><div class="muted">Salida: ${h.salida || '-'}</div><div class="muted">Regreso: ${h.regreso || '-'}</div></div>`;
+        box.appendChild(card);
+      });
+    }
+
+    /* ====== Devolución ====== */
+    function marcarDevuelto(){
+      if(currentIndex<0){ alert('No hay equipo seleccionado.'); return; }
+      const equipos=getEquipos(); const e=equipos[currentIndex]; if(!e){ alert('Equipo no encontrado.'); return; }
+      if(!confirm('¿Marcar como devuelto? Esto limpiará datos del cliente y contacto.')) return;
+
+      e.historial = e.historial || [];
+      const last=e.historial[e.historial.length-1]; if(last && !last.regreso){ last.regreso=new Date().toISOString().slice(0,10); }
+      e.renta={ cliente:'', ubicacion:'', fechaSalida:'', fechaRegreso:'', respNom:'', respTel:'', notas:'' };
+      e.estado='disponible';
+      e.firmaDataUrl = null;
+
+      const elimina=confirm('¿Eliminar video y contrato? (Aceptar = eliminar, Cancelar = conservar)');
+      if(elimina){ e.archivos=(e.archivos||{}); e.archivos.video=null; e.archivos.contrato=null; }
+
+      addLog('devolver', e.id, { fechaRegreso: new Date().toISOString().slice(0,10), limpio: ['cliente','ubicacion','fechaSalida','fechaRegreso','respNom','respTel','notas'], archivosEliminados: elimina }, 'Usuario');
+
+      setEquipos(equipos);
+      openDrawerByIndex(currentIndex);
+      render();
+      toast('Equipo marcado como devuelto');
+      setActiveTab('regreso');
+    }
+    btnDevuelto.addEventListener('click', marcarDevuelto);
+
+    /* ====== PDF utils ====== */
+    function ddmmyyyy(iso){ if(!iso) return ''; const d=new Date(iso+'T00:00:00'); const p=n=>String(n).padStart(2,'0'); return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()}`; }
+    function fechaHoraActual(){ const d = new Date(); const p=n=>String(n).padStart(2,'0'); return `${p(d.getDate())}/${p(d.getMonth()+1)}/${p(d.getFullYear())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+    function drawCheckbox(doc, x, y, checked){
+      const boxY = y - 4.5; doc.setDrawColor(50); doc.setLineWidth(0.4);
+      doc.roundedRect(x, boxY, 5, 5, 1, 1);
+      if (checked){ doc.setLineWidth(0.9); doc.line(x + 1.0, boxY + 2.6, x + 2.2, boxY + 4.0); doc.line(x + 2.2, boxY + 4.0, x + 4.2, boxY + 1.4); doc.setLineWidth(0.4); }
+    }
+
+    /* ====== CONTRATO PDF ====== */
+    function buildContratoPDF(e){
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({unit:'mm', format:'letter'});
+      const m = 18; let y = m;
+
+      const cfg = getSettings();
+      const EMPRESA = cfg.company_name || 'TORELLI';
+      const UBICACION = e.renta?.ubicacion || '';
+      const F_SALIDA = ddmmyyyy(e.renta?.fechaSalida);
+      const F_REGRESO = ddmmyyyy(e.renta?.fechaRegreso);
+
+      const escribirBloque = (txt)=>{ 
+        const lines = doc.splitTextToSize(txt, 216-2*m);
+        const h = doc.getTextDimensions(lines).h;
+        if (y + h > 279 - m) { doc.addPage(); y = m; }
+        doc.text(lines, m, y); y += h + 3;
+      };
+
+      doc.setFont('helvetica','bold'); doc.setFontSize(14);
+      doc.text('CONTRATO DE ARRENDAMIENTO DE MONTACARGAS', 108, y, {align:'center'}); y+=8;
+
+      doc.setFont('helvetica','normal'); doc.setFontSize(11);
+      escribirBloque(`QUE CELEBRAN POR UNA PARTE "${EMPRESA}", en su carácter de arrendador, y por la otra parte EL ARRENDATARIO, al tenor de las siguientes declaraciones y cláusulas:`);
+
+      doc.setFont('helvetica','bold'); doc.text('CLÁUSULAS', m, y); y+=5;
+      doc.setFont('helvetica','normal');
+
+      escribirBloque(
+`PRIMERA. Objeto del contrato:
+Tipo: ${e.tipo || 'Montacargas'}
+Marca/Modelo: ${e.marca || ''} / ${e.modelo || ''}
+Serie: ${e.id || ''}
+Capacidad: ${e.capacidad || '______________'}
+Ubicación de entrega: ${UBICACION || '______________'}`
+      );
+      escribirBloque(`SEGUNDA. Duración: Del ${F_SALIDA || '___/___/____'} al ${F_REGRESO || '___/___/____'}.`);
+      escribirBloque('TERCERA. Entrega y devolución: El equipo se entrega en óptimas condiciones y debe devolverse en igual estado, salvo desgaste normal.');
+      escribirBloque('CUARTA. Uso del equipo: Uso exclusivo en la ubicación pactada. Prohibido trasladarlo sin autorización escrita. Operador capacitado obligatorio.');
+      escribirBloque('QUINTA. Responsabilidad: El ARRENDATARIO es responsable de daños a terceros, daños mecánicos por mal uso y pérdida total o parcial.');
+      escribirBloque('SEXTA. Mantenimiento: Preventivo por el ARRENDADOR. Revisiones de niveles de agua y aceite son responsabilidad del ARRENDATARIO.');
+      escribirBloque('SÉPTIMA. Documentación: El ARRENDATARIO se obliga a entregar completa y en tiempo la documentación solicitada para formalizar la renta.');
+      escribirBloque('OCTAVA. Rescisión: Incumplir cualquier cláusula será causa de rescisión inmediata.');
+      escribirBloque('NOVENA. Jurisdicción: Las partes se someten a los jueces y tribunales competentes de San Luis Potosí, México.');
+
+      let yBase = (y+36 > 279-m) ? (doc.addPage(), m+10) : y+10;
+      doc.setFont('helvetica','bold'); doc.text('FIRMAS', m, yBase);
+      const xRight = 120, lineWidth = 70, lineY = yBase + 20;
+      doc.line(xRight, lineY, xRight + lineWidth, lineY);
+      if(e.firmaDataUrl){
+        try{
+          const firmaW=60, firmaH=20, firmaX=xRight+(lineWidth-firmaW)/2, firmaY=lineY-(firmaH-4);
+          doc.addImage(e.firmaDataUrl, 'PNG', firmaX, firmaY, firmaW, firmaH);
+          doc.setFontSize(9); doc.text('(Firma del Arrendatario)', xRight, lineY + 10); doc.setFontSize(11);
+        }catch(_){}
+      }else{
+        doc.setFontSize(9); doc.text('(Firma del Arrendatario)', xRight, lineY + 10); doc.setFontSize(11);
+      }
+
+      return doc;
+    }
+
+    function descargarContratoPDF(e){
+      const doc = buildContratoPDF(e);
+      doc.save(`Contrato_${e.id || 'equipo'}.pdf`);
+      addLog('contrato_descargado', e.id, { conFirma: !!e.firmaDataUrl }, 'Usuario');
+    }
+
+    /* ====== CHECKLIST PDF ====== */
+    function generarChecklistPDF(e, tipo){
+      const datos = (tipo==='salida') ? e.checklistSalida : e.checklistRegreso;
+      const setName = tipoToSet(e.tipo);
+      const items = CHECKLISTS[setName] || CHECKLISTS.electrico;
+      if(!datos) return;
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({unit:'mm', format:'letter'});
+
+      const m = 16, pageH = 279, bottom = pageH - m;
+      let y = m;
+
+      const cfg = getSettings?.() || {};
+      const EMPRESA = cfg.company_name || 'TORELLI';
+      const xBox = m, xLabel = m + 8;
+
+      doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.text(`${EMPRESA}`, m, y); y += 7;
+      doc.setFontSize(13); doc.text(`CHECKLIST DE ${tipo.toUpperCase()} (${setName.toUpperCase()})`, m, y); y += 6;
+      doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.text(`Fecha/Hora: ${fechaHoraActual()}`, m, y); y += 6;
+
+      const linea1 = `Equipo: ${e.id || '-'}   •   Tipo: ${e.tipo || '-'}   •   Marca: ${e.marca || '-'}   •   Modelo: ${e.modelo || '-'}`;
+      const linea2 = `Capacidad: ${e.capacidad || '-'}   •   Cliente: ${e?.renta?.cliente || '-'}   •   Salida: ${e?.renta?.fechaSalida || '-'}   •   Regreso: ${e?.renta?.fechaRegreso || '-'}`;
+      let lines = doc.splitTextToSize(linea1, 216-2*m); doc.text(lines, m, y); y += doc.getTextDimensions(lines).h + 3;
+      lines = doc.splitTextToSize(linea2, 216-2*m); doc.text(lines, m, y); y += doc.getTextDimensions(lines).h + 5;
+
+      doc.setFont('helvetica','bold'); doc.text('Revisiones:', m, y); y += 5;
+      doc.setFont('helvetica','normal');
+
+      items.forEach(([label, key])=>{
+        if (y > bottom - 7) { doc.addPage(); y = m; }
+        drawCheckbox(doc, xBox, y, !!datos[key]); doc.text(label, xLabel, y); y += 7;
+      });
+
+      y += 2;
+      if (y > bottom - 20) { doc.addPage(); y = m; }
+      doc.setFont('helvetica','bold'); doc.text('Comentarios:', m, y); y += 6;
+      doc.setFont('helvetica','normal');
+      const comm = (datos.comentarios || '(Sin comentarios)');
+      const commLines = doc.splitTextToSize(comm, 216-2*m);
+      doc.text(commLines, m, y); y += doc.getTextDimensions(commLines).h + 12;
+
+      if (y > bottom - 24) { doc.addPage(); y = m; }
+      doc.setFont('helvetica','bold'); doc.text('Vo.Bo. Técnico', m, y); doc.text('Vo.Bo. Cliente', 120, y); y += 14;
+      doc.setLineWidth(0.4); doc.line(m, y, m+70, y); doc.line(120, y, 120+70, y);
+
+      const nombre = `Checklist_${tipo==='salida'?'Salida':'Regreso'}_${e.id || 'equipo'}.pdf`;
+      doc.save(nombre);
+      addLog?.('checklist_pdf', e.id, { tipo, nombre, fecha: new Date().toISOString() }, 'Usuario');
+    }
+
+    /* ====== MODAL DE FIRMA ====== */
+    const sigOverlay = document.getElementById('sigOverlay');
+    const sigCanvas = document.getElementById('sigCanvas');
+    const sigWarn = document.getElementById('sigWarn');
+    const sigClear = document.getElementById('sigClear');
+    const sigCancel = document.getElementById('sigCancel');
+    const sigSave = document.getElementById('sigSave');
+    const sigCloseX = document.getElementById('sigCloseX');
+
+    let sigCtx, drawing=false, lastX=0, lastY=0, hasStroke=false;
+
+    function sizeSigCanvas(){
+      const dpr = window.devicePixelRatio || 1;
+      const rect = sigCanvas.getBoundingClientRect();
+      sigCanvas.width = Math.floor(rect.width * dpr);
+      sigCanvas.height = Math.floor(rect.height * dpr);
+      sigCtx = sigCanvas.getContext('2d');
+      sigCtx.scale(dpr,dpr);
+      sigCtx.clearRect(0,0,rect.width,rect.height);
+      sigCtx.lineWidth = 2;
+      sigCtx.lineCap = 'round';
+      sigCtx.lineJoin = 'round';
+      sigCtx.strokeStyle = '#e6ebf5';
+      hasStroke = false;
+      sigCtx.save();
+      sigCtx.strokeStyle = 'rgba(154,163,178,.35)';
+      sigCtx.lineWidth = 1;
+      sigCtx.beginPath(); sigCtx.moveTo(16, rect.height-30); sigCtx.lineTo(rect.width-16, rect.height-30); sigCtx.stroke();
+      sigCtx.restore();
+    }
+    function openSigModal(){ sigOverlay.style.display='flex'; setTimeout(sizeSigCanvas, 0); sigWarn.style.display='none'; }
+    function closeSigModal(){ sigOverlay.style.display='none'; }
+    function posFromEvent(ev){
+      const rect = sigCanvas.getBoundingClientRect();
+      if(ev.touches && ev.touches[0]) return { x: ev.touches[0].clientX - rect.left, y: ev.touches[0].clientY - rect.top };
+      return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+    }
+    function startDraw(ev){ ev.preventDefault(); const p = posFromEvent(ev); drawing = true; lastX = p.x; lastY = p.y; }
+    function moveDraw(ev){
+      if(!drawing) return; ev.preventDefault();
+      const p = posFromEvent(ev);
+      sigCtx.beginPath(); sigCtx.moveTo(lastX,lastY); sigCtx.lineTo(p.x,p.y); sigCtx.stroke();
+      lastX=p.x; lastY=p.y; hasStroke = true;
+    }
+    function endDraw(){ drawing=false; }
+    sigCanvas.addEventListener('mousedown', startDraw);
+    sigCanvas.addEventListener('mousemove', moveDraw);
+    window.addEventListener('mouseup', endDraw);
+    sigCanvas.addEventListener('touchstart', startDraw, {passive:false});
+    sigCanvas.addEventListener('touchmove', moveDraw, {passive:false});
+    sigCanvas.addEventListener('touchend', endDraw);
+    sigClear.addEventListener('click', sizeSigCanvas);
+    sigCancel.addEventListener('click', closeSigModal);
+    sigCloseX.addEventListener('click', closeSigModal);
+
+    // Genera contrato, sube a Storage y guarda URL
+    async function generarContratoPorEntrega(index, firmaDataUrl){
+      const equipos = getEquipos();
+      const snap = JSON.parse(JSON.stringify(equipos[index]));
+
+      // 1) Inserta contrato (DB + cache)
+      const rec = await supaInsertContratoFromSnapshot(snap, firmaDataUrl);
+
+      // 2) Aplica firma/estado en el equipo
+      equipos[index].firmaDataUrl = firmaDataUrl || null;
+      equipos[index].estado = 'rentado';
+      setEquipos(equipos);
+
+      // 3) Datos para PDF
+      const eLike = {
+        id: equipos[index].id,
+        tipo: equipos[index].tipo,
+        marca: equipos[index].marca,
+        modelo: equipos[index].modelo,
+        capacidad: equipos[index].capacidad,
+        renta: equipos[index].renta,
+        firmaDataUrl: equipos[index].firmaDataUrl
+      };
+
+      // 4) Genera y sube PDF a Storage
+      const doc = buildContratoPDF(eLike);
+      const pdfBlob = doc.output('blob');
+      const filePath = `equipos/${eLike.id}/Contrato_${eLike.id}_${Date.now()}.pdf`;
+      const publicUrl = await supaUploadContrato(filePath, pdfBlob);
+
+      // 5) Si hay URL, actualiza equipo y contrato
+      if (publicUrl) {
+        const arr = getEquipos();
+        const i = arr.findIndex(x => x.id === eLike.id);
+        if (i >= 0) {
+          arr[i].archivos = { ...(arr[i].archivos||{}), contratoUrl: publicUrl };
+          setEquipos(arr);
+        }
+        await supaUpdateContratoUrl(rec.id, publicUrl);
+      }
+
+      // 6) Descarga local opcional
+      doc.save(`Contrato_${eLike.id || 'equipo'}.pdf`);
+
+      addLog('contrato_generado_entrega', snap.id, { conFirma: !!firmaDataUrl, storagePath: filePath, url: publicUrl || null }, 'Usuario');
+      toast(publicUrl ? 'Contrato subido y generado' : 'Contrato generado (sin subir)');
+      renderContracts(); // lee desde DB/cache
+
+      setDrawerEditable(false);
+      btnDevuelto.disabled = false;
+    }
+
+    sigSave.addEventListener('click', ()=>{
+      if(!hasStroke){ sigWarn.style.display='block'; return; }
+      if(currentIndex < 0){ closeSigModal(); return; }
+      const dataUrl = sigCanvas.toDataURL('image/png');
+      generarContratoPorEntrega(currentIndex, dataUrl);
+      closeSigModal();
+
+      if(pendingSaveAfterSignature){
+        pendingSaveAfterSignature = false;
+        saveDrawerChanges({withToast:true, withLogsLabel:'editar'});
+      }
+    });
+
+    /* ====== VISTA CONTRATOS ====== */
+    const contratosView = document.getElementById('contratosView');
+    const equiposView = document.getElementById('equiposView');
+    const linkListado = document.getElementById('linkListado');
+    const linkContratos = document.getElementById('linkContratos');
+    const qContracts = document.getElementById('qContracts');
+    const contractsGrid = document.getElementById('contractsGrid');
+    const contractsChips = document.getElementById('contractsChips');
+
+    function fmtDate(ts){ const d=new Date(ts); const p=n=>String(n).padStart(2,'0'); return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+
+    async function renderContracts(){
+      const term = (qContracts.value||'').trim().toLowerCase();
+      const scope = [...contractsChips.querySelectorAll('.chip')]
+                      .find(c=>c.classList.contains('active'))?.dataset.scope || 'todos';
+
+      const all = await supaListContratos(); // DB o cache
+      const filteredScope = all.filter(r=>{
+        if(scope==='firmados' && !r.firma_data_url) return false;
+        if(scope==='omitidos' && r.firma_data_url) return false;
+        return true;
+      });
+
+      const filtered = filteredScope.filter(r=>{
+        const txt = [
+          r?.equipo?.id, r?.equipo?.marca, r?.equipo?.modelo,
+          r?.renta?.cliente, r?.renta?.ubicacion
+        ].join(' ').toLowerCase();
+        return txt.includes(term);
+      });
+
+      contractsGrid.innerHTML = '';
+      if(!filtered.length){
+        contractsGrid.innerHTML = `
+          <div class="empty">
+            <i class="fa-solid fa-file-circle-xmark"></i>
+            <div style="font-weight:600">No hay contratos para mostrar</div>
+            <div class="muted">Aquí verás los contratos generados al entregar equipos.</div>
+          </div>`;
+        return;
+      }
+
+      filtered.forEach((r)=>{
+        const card=document.createElement('div'); card.className='card';
+
+        const meta=document.createElement('div'); meta.className='meta';
+        const titulo = `
+          <h4>
+            ${r.id}
+            ${r.firma_data_url ? '<span class="badge ok">Con firma</span>' : '<span class="badge">Sin firma</span>'}
+          </h4>
+          <div class="muted">Equipo: ${r.equipo?.id || '—'} • ${r.equipo?.marca || '—'} / ${r.equipo?.modelo || '—'} • ${r.equipo?.tipo || '—'}</div>
+          <div class="badges" style="margin-top:8px">
+            <span class="badge">Cliente: ${r.renta?.cliente || '—'}</span>
+            <span class="badge">Salida: ${r.renta?.fechaSalida || '—'}</span>
+            <span class="badge">Regreso: ${r.renta?.fechaRegreso || '—'}</span>
+            <span class="badge">Creado: ${fmtDate(r.ts)}</span>
+          </div>
+        `;
+        meta.innerHTML = titulo;
+
+        const actions=document.createElement('div'); actions.className='actions';
+        const btnDesc=document.createElement('button'); btnDesc.className='btn'; btnDesc.type='button';
+        btnDesc.textContent = r.url ? 'Abrir PDF' : 'Recrear PDF';
+        btnDesc.addEventListener('click', ()=>{
+          if (r.url) {
+            window.open(r.url, '_blank');
+          } else {
+            const eLike = { ...r.equipo, renta: r.renta, firmaDataUrl: r.firma_data_url };
+            descargarContratoPDF(eLike);
+          }
+        });
+        actions.appendChild(btnDesc);
+
+        card.appendChild(meta);
+        card.appendChild(actions);
+        contractsGrid.appendChild(card);
+      });
+    }
+
+    contractsChips?.querySelectorAll('.chip').forEach(c=>c.addEventListener('click', ()=>{
+      contractsChips.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));
+      c.classList.add('active'); renderContracts();
+    }));
+    qContracts?.addEventListener('input', renderContracts);
+
+    /* ====== Router ====== */
+    function updateRoute(){
+      const hash = (location.hash || '#listado').toLowerCase();
+      const isContracts = hash.includes('contratos');
+      contratosView.style.display = isContracts ? 'block' : 'none';
+      equiposView.style.display = isContracts ? 'none' : 'block';
+      linkContratos.classList.toggle('active', isContracts);
+      linkListado.classList.toggle('active', !isContracts);
+      if(isContracts){ renderContracts(); } else { render(); }
+    }
+    window.addEventListener('hashchange', updateRoute);
+
+    /* ====== Listeners ====== */
+    estadoFilter.addEventListener('change', render);
+    q.addEventListener('input', render);
+    chips.forEach(c=>c.addEventListener('click', ()=>{
+      chips.forEach(x=>x.classList.remove('active'));
+      c.classList.add('active'); render();
+    }));
+
+    document.getElementById('btnLogout').addEventListener('click', ()=>{
+      try{ localStorage.removeItem(SESSION_KEY); }catch(e){}
+      location.href='index.html';
+    });
+
+    /* ====== BOOTSTRAP ====== */
+    (async function bootstrap(){
+      const cloud = await supaLoadEquipos();
+      if (Array.isArray(cloud) && cloud.length){
+        localStorage.setItem(LS_KEY, JSON.stringify(cloud));
+      }
+      normalizeIds();
+      updateRoute();
+      if(!location.hash || location.hash==='#listado') render();
+    })();
+
+    /* ====== performDelete con Supabase (orden corregido) ====== */
+    async function performDelete(){
+      if(!pendingDeleteId) return;
+
+      if(isPinLocked()){
+        const mins = remainingLockMinutes();
+        pinError.textContent = `PIN bloqueado temporalmente. Intenta en ${mins} min.`;
+        return;
+      }
+      const pin = pinInput.value.trim();
+      if(pin !== getDeletePin()){
+        const {max} = registerPinFail();
+        pinError.textContent = `PIN incorrecto. (Máx. ${max} intentos antes de bloqueo)`;
+        pinInput.select();
+        return;
+      }
+      registerPinSuccess();
+
+      // 1) Intentar eliminar primero en Supabase
+      const ok = await supaDeleteEquipo(pendingDeleteId);
+      if(!ok){
+        // No borrar local si el backend falló, para no desincronizar
+        closePinModal();
+        return;
+      }
+
+      // 2) Si Supabase confirmó, borrar local y sincronizar
+      const arr = getEquipos();
+      const nuevo = arr.filter(e => e.id !== pendingDeleteId);
+      addLog('eliminar', pendingDeleteId, {}, 'Usuario');
+      setEquipos(nuevo);   // esto además re-sincroniza la tabla
+      closePinModal();
+      render();
+      toast('Equipo eliminado');
+    }
+    pinCancel.addEventListener('click', closePinModal);
+    pinSubmit.addEventListener('click', ()=>{ performDelete(); });
+    pinOverlay.addEventListener('click', (e)=>{ if(e.target===pinOverlay) closePinModal(); });
+    pinInput.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') performDelete(); if(e.key === 'Escape') closePinModal(); });
+  </script>
+</body>
+</html>

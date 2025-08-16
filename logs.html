@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TORELLI - Logs de cambios</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <style>
+    :root{
+      --bg:#0f1724; --card:#101928; --border:#1f2a44; --text:#e6ebf5; --muted:#9aa3b2;
+      --primary:#5eead4; --accent:#7aa2ff; --danger:#ff6b6b; --hover:#162338;
+      --radius:14px; --shadow:0 10px 28px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{margin:0; display:flex; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,'Helvetica Neue',Arial}
+
+    /* Sidebar */
+    .sidebar{position:sticky; top:0; height:100vh; width:260px; background:linear-gradient(180deg,#0b1320 0%,#0d1728 100%); border-right:1px solid var(--border); padding:22px 16px; display:flex; flex-direction:column; gap:16px; box-shadow:var(--shadow)}
+    .brand{display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; background:rgba(255,255,255,.04)}
+    .brand i{font-size:20px; color:var(--primary)}
+    .brand h1{font-size:16px; margin:0}
+    .brand small{display:block; color:var(--muted)}
+    nav{display:flex; flex-direction:column; gap:6px; margin-top:6px}
+    .link{display:flex; align-items:center; gap:12px; padding:12px; border-radius:12px; color:var(--text); text-decoration:none; transition:.14s; border:1px solid transparent}
+    .link i{width:20px; text-align:center; color:var(--muted)}
+    .link:hover{background:var(--hover); transform:translateY(-1px); border-color:var(--border)}
+    .link.active{background:rgba(94,234,212,.1); color:var(--primary); border-color:rgba(94,234,212,.35)}
+    .spacer{flex:1}
+    .logout{display:flex; align-items:center; gap:12px; padding:12px; border-radius:12px; background:rgba(255,107,107,.1); color:#ffd3d3; border:1px solid rgba(255,107,107,.35); cursor:pointer; transition:.14s}
+    .logout i{color:var(--danger)}
+    @media (max-width:900px){ .sidebar{width:88px; padding:18px 10px} .brand h1,.brand small,.link span,.logout span{display:none} .link{justify-content:center} }
+
+    /* Content */
+    .content{flex:1; min-width:0; height:100vh; overflow:auto; padding:28px; background:
+      radial-gradient(1200px 600px at -10% -10%, rgba(94,234,212,.08), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(59,130,246,.08), transparent 60%),
+      var(--bg)}
+    .container{max-width:1100px; margin:0 auto; display:flex; flex-direction:column; gap:18px}
+    .page-title{font-size:22px; display:flex; align-items:center; gap:10px; margin:0 0 6px}
+    .toolbar{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+    .input, .select{background:#0c1422; border:1px solid var(--border); border-radius:10px; color:var(--text); padding:8px 10px}
+    .btn{padding:10px 12px; border-radius:10px; background:#0c182a; border:1px solid var(--border); color:var(--text); cursor:pointer}
+    .btn:hover{background:var(--hover)}
+    .btn.primary{border-color:rgba(94,234,212,.45); background:rgba(94,234,212,.08); color:var(--primary)}
+    .btn.danger{border-color:rgba(255,107,107,.45); background:rgba(255,107,107,.08); color:#ffb6b6}
+    .btn.ghost{background:transparent}
+    .muted{color:var(--muted); font-size:13px}
+
+    /* Listado de logs */
+    .group{background:var(--card); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; box-shadow:var(--shadow)}
+    .group h3{margin:0; padding:12px 14px; border-bottom:1px solid var(--border); font-size:14px; color:#cde7e3}
+    .log{display:grid; grid-template-columns:180px 110px 1fr auto; gap:10px; align-items:center; padding:10px 14px; border-top:1px solid var(--border)}
+    .log:first-child{border-top:none}
+    .type{font-size:12px; padding:2px 8px; border-radius:999px; width:max-content; border:1px solid var(--border); background:#0c1422; text-transform:uppercase; letter-spacing:.3px}
+    .type.crear{color:#5eead4; border-color:rgba(94,234,212,.45); background:rgba(94,234,212,.08)}
+    .type.editar{color:#7aa2ff; border-color:rgba(122,162,255,.45); background:rgba(122,162,255,.08)}
+    .type.devolver{color:#ffe8a6; border-color:rgba(255,209,102,.55); background:rgba(255,209,102,.12)}
+    .type.eliminar{color:#ffb6b6; border-color:rgba(255,107,107,.45); background:rgba(255,107,107,.08)}
+    .pill{font-size:12px; padding:4px 8px; border:1px solid var(--border); border-radius:999px; background:#0c1422; width:max-content}
+    .empty{padding:26px; border:1px dashed var(--border); border-radius:12px; display:flex; gap:10px; align-items:center; justify-content:center; background:rgba(255,255,255,.02)}
+
+    /* ==== Autenticación por PIN ==== */
+    .auth-overlay{position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.55)}
+    .auth-modal{width:min(420px, 92vw); background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); overflow:hidden}
+    .auth-header{display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--border); font-size:14px}
+    .auth-header i{color:var(--accent)}
+    .auth-body{padding:16px; display:grid; gap:10px}
+    .auth-actions{display:flex; gap:10px; justify-content:flex-end; padding:12px 16px; border-top:1px solid var(--border); background:#0d1726}
+    .auth-input{background:#0c1422; border:1px solid var(--border); border-radius:10px; color:var(--text); padding:12px; font-size:18px; text-align:center; letter-spacing:2px}
+    .auth-error{color:#ffb6b6; min-height:1.2em; font-size:13px}
+    .hint{color:var(--muted); font-size:12px}
+    .hidden{display:none !important}
+  </style>
+</head>
+<body>
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <i class="fa-solid fa-truck-ramp-box"></i>
+      <div>
+        <h1>TORELLI • Admin</h1>
+        <small>Gestión de equipos</small>
+      </div>
+    </div>
+    <nav>
+      <a class="link" href="panel.html"><i class="fa-solid fa-list-check"></i><span>Listado</span></a>
+      <a class="link" href="agregar.html"><i class="fa-solid fa-square-plus"></i><span>Agregar equipo</span></a>
+      <a class="link active" href="logs.html"><i class="fa-solid fa-clock-rotate-left"></i><span>Logs</span></a>
+      <a class="link" href="panel.html#contratos"><i class="fa-solid fa-file-contract"></i><span>Contratos</span></a>
+      <a class="link" href="configuracion.html"><i class="fa-solid fa-gear"></i><span>Configuración</span></a>
+    </nav>
+    <div class="spacer"></div>
+    <button class="logout" id="btnLogout" type="button"><i class="fa-solid fa-right-from-bracket"></i><span>Cerrar sesión</span></button>
+  </aside>
+
+  <!-- CONTENT -->
+  <main id="mainContent" class="content hidden">
+    <div class="container">
+      <h2 class="page-title"><i class="fa-solid fa-clock-rotate-left"></i> Historial de cambios</h2>
+      <div class="toolbar">
+        <input id="q" class="input" placeholder="Buscar por ID, cliente, responsable, notas…"/>
+        <select id="tipo" class="select">
+          <option value="todos">Todos los tipos</option>
+          <option value="crear">Crear</option>
+          <option value="editar">Editar</option>
+          <option value="devolver">Devuelto</option>
+          <option value="eliminar">Eliminar</option>
+        </select>
+        <input id="desde" class="input" type="date"/>
+        <input id="hasta" class="input" type="date"/>
+        <button id="btnExport" class="btn">Exportar CSV</button>
+        <button id="btnImport" class="btn">Importar locales a DB</button>
+        <button id="btnClear" class="btn danger">Limpiar logs</button>
+      </div>
+      <div id="wrap"></div>
+      <div class="muted" id="count"></div>
+    </div>
+  </main>
+
+  <!-- Overlay PIN -->
+  <div id="authOverlay" class="auth-overlay">
+    <div class="auth-modal">
+      <div class="auth-header">
+        <i class="fa-solid fa-lock"></i>
+        <div>
+          <div style="font-weight:700">Área restringida</div>
+          <div class="hint">Ingresa el PIN de administrador para abrir Logs.</div>
+        </div>
+      </div>
+      <div class="auth-body">
+        <input id="authPin" class="auth-input" type="password" inputmode="numeric" maxlength="8" placeholder="••••"/>
+        <div id="authMsg" class="auth-error"></div>
+        <div id="authHint" class="hint"></div>
+      </div>
+      <div class="auth-actions">
+        <a href="panel.html" class="btn ghost"><i class="fa-solid fa-arrow-left"></i> Volver</a>
+        <button id="authShow" class="btn ghost" type="button"><i class="fa-regular fa-eye"></i> Mostrar</button>
+        <button id="authSubmit" class="btn primary" type="button"><i class="fa-solid fa-unlock"></i> Entrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Supabase SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <script>
+    /* ====== CONFIG/PIN ====== */
+    const SETTINGS_KEY = 'torelli_settings';
+    const getSettings = () => JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    const setSettings = (obj) => localStorage.setItem(SETTINGS_KEY, JSON.stringify(obj));
+    const getDeletePin = () => (getSettings().delete_pin || '1234');
+    const validateDigits = (s) => /^\d{4,8}$/.test(s);
+    function getPinPolicy(){ const c=getSettings(); return {max:c.pin_max_attempts??5, lockMin:c.pin_lock_minutes??15, failed:c.pin_failed_count??0, lockedUntil:c.pin_locked_until??0}; }
+    function setPinPolicy(upd){ const c=getSettings(); Object.assign(c,{pin_max_attempts:upd.max,pin_lock_minutes:upd.lockMin,pin_failed_count:upd.failed,pin_locked_until:upd.lockedUntil}); setSettings(c); }
+
+    const mainContent = document.getElementById('mainContent');
+    const authOverlay = document.getElementById('authOverlay');
+    const authPin = document.getElementById('authPin');
+    const authMsg = document.getElementById('authMsg');
+    const authShow = document.getElementById('authShow');
+    const authSubmit = document.getElementById('authSubmit');
+    const authHint = document.getElementById('authHint');
+
+    function checkLock(){
+      const pol = getPinPolicy();
+      if (pol.lockedUntil && Date.now() < pol.lockedUntil){
+        const m = Math.ceil((pol.lockedUntil - Date.now())/60000);
+        authMsg.textContent = `Bloqueado por demasiados intentos. Intenta en ${m} min.`;
+        authPin.disabled = true; authSubmit.disabled = true; authHint.textContent = '';
+        return true;
+      }
+      authPin.disabled = false; authSubmit.disabled = false;
+      return false;
+    }
+    function unlockAndRender(){
+      authOverlay.classList.add('hidden');
+      mainContent.classList.remove('hidden');
+      render(); // asegura render DESPUÉS del PIN
+    }
+    function tryAuth(){
+      if (checkLock()) return;
+      const pin = authPin.value.trim();
+      const stored = getDeletePin();
+      const pol = getPinPolicy();
+      if(pin === stored && validateDigits(stored)){
+        setPinPolicy({ ...pol, failed:0, lockedUntil:0 });
+        unlockAndRender();
+        return;
+      }
+      pol.failed = (pol.failed||0) + 1;
+      const rest = (pol.max - pol.failed);
+      if (rest <= 0){
+        pol.lockedUntil = Date.now() + (pol.lockMin * 60000);
+        authMsg.textContent = `Demasiados intentos. Bloqueado ${pol.lockMin} min.`;
+        authPin.disabled = true; authSubmit.disabled = true; authHint.textContent = '';
+      }else{
+        authMsg.textContent = `PIN incorrecto. Intentos restantes: ${rest}`;
+        authPin.select();
+      }
+      setPinPolicy(pol);
+    }
+    authShow.addEventListener('click', ()=>{
+      const isPwd = authPin.type === 'password';
+      authPin.type = isPwd ? 'text' : 'password';
+      authShow.innerHTML = isPwd ? '<i class="fa-regular fa-eye-slash"></i> Ocultar' : '<i class="fa-regular fa-eye"></i> Mostrar';
+    });
+    authSubmit.addEventListener('click', tryAuth);
+    authPin.addEventListener('keydown', (e)=>{ if(e.key==='Enter') tryAuth(); if(e.key==='Escape') location.href='panel.html'; });
+    checkLock();
+  </script>
+
+  <script>
+    /* ===== Supabase CONFIG ===== */
+    const SUPABASE_URL = "https://grwnclkpebgwvjgoyzin.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdyd25jbGtwZWJnd3ZqZ295emluIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTQ4MzgzMDAsImV4cCI6MjA3MDQxNDMwMH0.nbBB80O8pEcJMRs1rUNafOo2jHYiiWij1uqohyqvJ6I";
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const SUPA_LOGS_TABLE = "equipos_logs";
+
+    // Cache local si DB falla
+    const LOGS_CACHE_KEY = "equipos_logs_cache";
+    function getLogsCache(){ try{ return JSON.parse(localStorage.getItem(LOGS_CACHE_KEY) || "[]"); }catch{ return []; } }
+    function setLogsCache(arr){ localStorage.setItem(LOGS_CACHE_KEY, JSON.stringify(arr||[])); }
+
+    // Llaves "legado" posibles
+    const LEGACY_KEYS = ['equipos_logs','torelli_logs','equipos_log','logs'];
+    function getLegacyLogs(){
+      for (const k of LEGACY_KEYS){
+        const raw = localStorage.getItem(k);
+        if (!raw) continue;
+        try {
+          const arr = JSON.parse(raw) || [];
+          return arr.map(i => ({
+            ts: i.ts ?? Date.now(),
+            type: i.type || 'editar',
+            equipoId: i.equipoId || i.equipo_id || '',
+            by: i.by || 'Sistema',
+            data: i.data || {}
+          }));
+        } catch {}
+      }
+      return [];
+    }
+
+    // Leer logs desde DB (o cache/legacy si falla o está vacío)
+    async function supaListLogs(){
+      try{
+        const { data, error } = await supabase
+          .from(SUPA_LOGS_TABLE)
+          .select("*")
+          .order("ts", { ascending: false });
+
+        if (error) {
+          console.warn("[supabase] logs list error:", error.message);
+          const cache = getLogsCache();
+          if (cache.length) return cache;
+          const legacy = getLegacyLogs();
+          if (legacy.length) return legacy;
+          return [];
+        }
+
+        if (Array.isArray(data) && data.length){
+          const safe = data.map(r => ({
+            ts: r.ts ?? Date.now(),                          // si es timestamptz, viene ISO; Date() lo parsea
+            type: r.type || 'editar',
+            equipoId: r.equipo_id || r.equipoId || '',
+            by: r.by || 'Sistema',
+            data: r.data || {}
+          }));
+          setLogsCache(safe);
+          return safe;
+        }
+
+        // DB vacía → intenta legacy; si no, cache
+        const legacy = getLegacyLogs();
+        if (legacy.length){
+          setLogsCache(legacy);
+          return legacy;
+        }
+        return getLogsCache();
+      } catch(e){
+        console.warn("[supabase] logs list crash:", e);
+        const cache = getLogsCache();
+        if (cache.length) return cache;
+        const legacy = getLegacyLogs();
+        if (legacy.length) return legacy;
+        return [];
+      }
+    }
+
+    // Borrar todos los logs en DB + limpiar cache
+    async function supaClearLogs(){
+      try{
+        const { error } = await supabase.from(SUPA_LOGS_TABLE).delete().neq("id", "_never_");
+        if (error) {
+          alert("No pude borrar en Supabase (revisa policies). Se borrará solo el cache local.");
+        }
+      } catch(e){
+        console.warn("[supabase] logs clear crash:", e);
+      }
+      setLogsCache([]); // limpia cache siempre
+    }
+
+    // Importar legacy/local a DB
+    async function importLegacyToDB(){
+      const legacy = getLegacyLogs();
+      if (!legacy.length) { alert('No encontré logs locales para importar.'); return; }
+
+      // Mapea al esquema de la tabla
+      const rows = legacy.map(i => ({
+        ts: new Date(i.ts).toISOString(),   // ajusta si tu ts es BIGINT en DB
+        type: i.type,
+        equipo_id: i.equipoId || '',
+        by: i.by || 'Sistema',
+        data: i.data || {}
+      }));
+
+      try{
+        const { error } = await supabase.from(SUPA_LOGS_TABLE).insert(rows);
+        if (error){
+          console.error(error);
+          alert('No pude insertar en Supabase (revisa policies RLS).');
+          return;
+        }
+        alert('Importados a DB correctamente.');
+        // refresca cache con lo que quedó en DB
+        const fresh = await supaListLogs();
+        setLogsCache(fresh);
+        render();
+      }catch(e){
+        console.error(e);
+        alert('Error importando a DB.');
+      }
+    }
+  </script>
+
+  <script>
+    /* ====== LOGS UI (lee DB + fallback cache/legacy) ====== */
+    const wrap = document.getElementById('wrap');
+    const q = document.getElementById('q');
+    const tipo = document.getElementById('tipo');
+    const desde = document.getElementById('desde');
+    const hasta = document.getElementById('hasta');
+    const countEl = document.getElementById('count');
+
+    const fmtDateTime = (ts)=>{
+      const d=new Date(ts);
+      const p=n=>String(n).padStart(2,'0');
+      return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    };
+    const ymd = (ts)=>{
+      const d=new Date(ts);
+      const p=n=>String(n).padStart(2,'0');
+      return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+    };
+    const matchText = (obj, text)=> JSON.stringify(obj).toLowerCase().includes(text.toLowerCase());
+
+    async function render(){
+      if (mainContent.classList.contains('hidden')) return; // espera PIN
+
+      const term = (q.value||'').trim().toLowerCase();
+      const t = tipo.value;
+      const d1 = desde.value ? new Date(desde.value+'T00:00:00').getTime() : null;
+      const d2 = hasta.value ? new Date(hasta.value+'T23:59:59').getTime() : null;
+
+      let items = await supaListLogs();
+      items = items.slice().sort((a,b)=> b.ts - a.ts);
+
+      if (t !== 'todos') items = items.filter(i => i.type === t);
+      if (term) items = items.filter(i => matchText(i, term));
+      if (d1 !== null) items = items.filter(i => new Date(i.ts).getTime() >= d1);
+      if (d2 !== null) items = items.filter(i => new Date(i.ts).getTime() <= d2);
+
+      countEl.textContent = `${items.length} cambio(s)`;
+      wrap.innerHTML = '';
+      if (!items.length){
+        wrap.innerHTML = `<div class="empty"><i class="fa-regular fa-note-sticky"></i> No hay cambios para mostrar.</div>`;
+        return;
+      }
+      const groups = {};
+      items.forEach(it => { (groups[ymd(it.ts)] ||= []).push(it); });
+      Object.keys(groups).sort((a,b)=> b.localeCompare(a)).forEach(day=>{
+        const box = document.createElement('div'); box.className='group';
+        box.innerHTML = `<h3>${day}</h3>`;
+        groups[day].forEach(it=>{
+          const row = document.createElement('div'); row.className = 'log';
+          const typeClass = it.type;
+          const equipoId = it.equipoId || '(sin ID)';
+          const who = it.by || 'Sistema';
+          let resumen = '';
+          if (it.type==='crear') resumen = `Alta de equipo ${equipoId} (${it.data?.marca||'?'}/${it.data?.modelo||'?'})`;
+          if (it.type==='editar') resumen = `Edición en ${equipoId} (${(it.data?.fields||[]).join(', ') || 'cambios'})`;
+          if (it.type==='devolver') resumen = `Marcado como devuelto ${equipoId}`;
+          if (it.type==='eliminar') resumen = `Eliminado ${equipoId}`;
+          row.innerHTML = `
+            <div class="muted">${fmtDateTime(it.ts)}</div>
+            <div><span class="type ${typeClass}">${it.type}</span></div>
+            <div><div>${resumen}</div><div class="muted">Por: ${who}</div></div>
+            <div class="pill">${equipoId}</div>
+          `;
+          box.appendChild(row);
+        });
+        wrap.appendChild(box);
+      });
+    }
+
+    // Export CSV (lee DB + filtros actuales)
+    document.getElementById('btnExport').addEventListener('click', async ()=>{
+      const term = (q.value||'').trim().toLowerCase();
+      const t = tipo.value;
+      const d1 = desde.value ? new Date(desde.value+'T00:00:00').getTime() : null;
+      const d2 = hasta.value ? new Date(hasta.value+'T23:59:59').getTime() : null;
+
+      let items = await supaListLogs();
+      items = items.slice().sort((a,b)=> new Date(a.ts).getTime() - new Date(b.ts).getTime());
+
+      if (t !== 'todos') items = items.filter(i => i.type === t);
+      if (term) items = items.filter(i => matchText(i, term));
+      if (d1 !== null) items = items.filter(i => new Date(i.ts).getTime() >= d1);
+      if (d2 !== null) items = items.filter(i => new Date(i.ts).getTime() <= d2);
+
+      const rows = [['timestamp','tipo','equipoId','por','data_json']]
+        .concat(items.map(i => [
+          new Date(i.ts).toISOString(),
+          i.type,
+          i.equipoId || '',
+          i.by || '',
+          JSON.stringify(i.data || {})
+        ]));
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'logs_torelli.csv';
+      a.click();
+    });
+
+    // Importar legacy/local a DB
+    document.getElementById('btnImport').addEventListener('click', importLegacyToDB);
+
+    // Limpiar logs en DB + cache
+    document.getElementById('btnClear').addEventListener('click', async ()=>{
+      if(!confirm('¿Borrar todos los logs?')) return;
+      await supaClearLogs();
+      render();
+    });
+
+    [q,tipo,desde,hasta].forEach(el => el.addEventListener('input', render));
+
+    // Auto-actualiza si otra pestaña modifica el cache (opcional)
+    window.addEventListener('storage', (ev)=>{
+      if (ev.key === "equipos_logs_cache") render();
+    });
+
+    // Cerrar sesión
+    document.getElementById('btnLogout').addEventListener('click', ()=>{
+      try{ localStorage.removeItem('torelli_auth'); }catch(e){}
+      location.href='index.html';
+    });
+  </script>
+</body>
+</html>
